@@ -96,10 +96,16 @@
     <canvas id="canvas"></canvas>
 
     <div id="typing" class="typing" hidden>
+      <div class="seg-row">
+      <div class="seg mode" id="modeSeg">
+        <button type="button" data-mode="auto" class="on" aria-pressed="true"><svg class="ic"><use href="#i-bolt"/></svg> Tự động gõ</button>
+        <button type="button" data-mode="manual" aria-pressed="false"><svg class="ic"><use href="#i-key"/></svg> Tôi tự gõ</button>
+      </div>
       <div class="seg" id="langSeg">
         <button type="button" data-lang="vi" class="on">Tiếng Việt</button>
         <button type="button" data-lang="plain">Không dấu</button>
         <button type="button" data-lang="en">English</button>
+      </div>
       </div>
       <div class="type-stats">
         <span>WPM <b id="tWpm">0</b></span>

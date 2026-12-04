@@ -3,14 +3,15 @@
   const DURATION = 30;      // giây cho mỗi bài
   const COUNTDOWN = 3;      // giây đếm ngược (cũng dùng để đo tần số quét)
   const ORDER = ['pixel', 'ufo', 'typing', 'scroll', 'circle'];
+  const AUTO_CPS = 20;      // số ký tự mỗi giây khi tự động gõ
 
   const TESTS = {
     pixel:  { name: 'Pixel Screen Test', sub: 'Kiểm tra điểm ảnh màn hình', icon: 'i-pixel', color: '#22d3ee', weight: 20,
               help: 'Quan sát điểm chết hoặc kẹt màu. Chạm màn hình để hiện nút, chạm tiếp để đổi mẫu. Nếu thấy lỗi, bấm “Thấy điểm lỗi”.' },
     ufo:    { name: 'UFO Motion Test FPS', sub: 'Đo FPS, Hz và độ nhòe chuyển động', icon: 'i-ufo', color: '#a855f7', weight: 25,
               help: 'Nhìn theo 3 đĩa bay: toàn tần số, 1/2 và 1/4. Đĩa bay càng liền mạch, càng ít nhòe thì càng tốt.' },
-    typing: { name: 'Typing Speed Test', sub: 'Kiểm tra tốc độ và độ chính xác gõ chữ', icon: 'i-key', color: '#34d399', weight: 10,
-              help: 'Gõ lại đoạn chữ. Giờ bắt đầu tính từ phím đầu tiên (hoặc tự chạy sau 15 giây).' },
+    typing: { name: 'Typing Speed Test', sub: 'Tự động gõ chữ, hoặc bạn tự gõ để đo tốc độ', icon: 'i-key', color: '#34d399', weight: 10,
+              help: 'Chữ được gõ tự động để đo độ mượt hiển thị. Muốn đo tốc độ tay của bạn, bấm “Tôi tự gõ” khi bài đã chạy.' },
     scroll: { name: 'Scrolling Screen Test', sub: 'Kiểm tra độ mượt khi cuộn màn hình', icon: 'i-scroll', color: '#facc15', weight: 20,
               help: 'Trang tự cuộn lên xuống. Bạn cũng có thể vuốt hoặc lăn chuột để tự kiểm tra.' },
     circle: { name: 'Circle Test FPS', sub: 'Kiểm tra FPS qua chuyển động hình tròn', icon: 'i-circle', color: '#ec4899', weight: 25,
@@ -333,24 +334,43 @@
   const typing = {
     dprCap: 1,
     lang: 'vi',
+    auto: true,
     input: $('typeInput'),
     box: $('typeText'),
     enter() {
       this.started = false;
       this.waited = 0;
       this.uiAge = 0;
+      this.offset = 0;
+      this.count = 0;
       this.input.value = '';
-      this.input.readOnly = false;
+      this.input.readOnly = this.auto;
+      $('typing').classList.toggle('auto', this.auto);
+      $('modeSeg').querySelectorAll('button').forEach((b) => {
+        const on = (b.dataset.mode === 'auto') === this.auto;
+        b.classList.toggle('on', on);
+        b.setAttribute('aria-pressed', String(on));
+      });
       this.setSeg(false);
       this.build();
-      $('typeHint').textContent = '';
+      $('typeHint').textContent = this.auto ? 'Đang tự động gõ…' : '';
       this.showStats(this.measure());
     },
     leave() {
       this.input.blur();
       $('typeHint').textContent = '';
     },
-    begin() { this.input.focus({ preventScroll: true }); },
+    begin() {
+      if (this.auto) this.input.blur();
+      else this.input.focus({ preventScroll: true });
+    },
+    setMode(auto) {
+      if (state.module !== this || state.phase !== 'running' || state.paused || auto === this.auto) return;
+      this.auto = auto;
+      resetRun();
+      this.enter();
+      this.begin();
+    },
     setSeg(locked) {
       $('langSeg').querySelectorAll('button').forEach((b) => {
         b.classList.toggle('on', b.dataset.lang === this.lang);
@@ -358,12 +378,13 @@
       });
     },
     setLang(lang) {
-      if (this.started) return;
+      if (this.started || state.paused) return;
       this.lang = lang;
       this.input.value = '';
       this.setSeg(false);
       this.build();
-      this.input.focus({ preventScroll: true });
+      this.offset = state.elapsed;
+      if (!this.auto) this.input.focus({ preventScroll: true });
     },
     build() {
       const bank = (this.lang === 'en' ? EN : VI).slice();
@@ -383,7 +404,7 @@
       this.box.scrollTop = 0;
     },
     waiting(dt) {
-      if (this.started) return false;
+      if (this.auto || this.started) return false;
       this.waited += dt;
       if (this.waited >= 15000) {
         this.started = true;
@@ -394,8 +415,20 @@
       $('typeHint').textContent = `Chạm vào ô bên dưới và gõ để bắt đầu (tự chạy sau ${Math.ceil((15000 - this.waited) / 1000)}s)`;
       return true;
     },
+    autoType() {
+      const n = Math.floor((state.elapsed - this.offset) * AUTO_CPS / 1000);
+      const text = this.words.join(' ');
+      const value = text.slice(0, n);
+      if (value === this.input.value) return;
+      this.count += Math.max(0, value.length - this.input.value.length);
+      this.input.value = value;
+      this.input.scrollTop = this.input.scrollHeight;
+      const m = this.measure();
+      this.mark(m);
+      this.showStats(m);
+    },
     onInput() {
-      if (state.module !== this || state.phase !== 'running' || state.paused) return;
+      if (this.auto || state.module !== this || state.phase !== 'running' || state.paused) return;
       if (!this.started && this.input.value) {
         this.started = true;
         this.setSeg(true);
@@ -444,27 +477,35 @@
       const el = this.spans[cur];
       this.box.scrollTop = Math.max(0, el.offsetTop - 12);
     },
-    wpm(m) { return m.good / 5 / (Math.max(state.elapsed, 3000) / 60000); },
+    wpm(m) { return m.good / 5 / (Math.max(state.elapsed - this.offset, 3000) / 60000); },
     showStats(m) {
       $('tWpm').textContent = state.phase === 'running' ? Math.round(this.wpm(m)) : 0;
       $('tAcc').textContent = m.total ? `${Math.round(m.correct / m.total * 100)}%` : '100%';
       $('tWords').textContent = m.words;
     },
     frame(dt) {
+      if (this.auto) return this.autoType();
       this.uiAge += dt;
       if (this.uiAge >= 250) {
         this.uiAge = 0;
         this.showStats(this.measure());
       }
     },
-    result() {
+    result(stats) {
+      if (this.auto) {
+        return {
+          auto: true,
+          score: stats ? fpsScore(stats) : null,
+          extra: [['Chế độ', 'Tự động gõ'], ['Ký tự đã gõ', String(this.count)], ['Điểm tính theo', 'Độ mượt']]
+        };
+      }
       const m = this.measure();
-      if (!m.total) return { score: null, note: 'Chưa gõ chữ nào nên không tính điểm', extra: [['WPM', '—'], ['Độ chính xác', '—']] };
+      if (!m.total) return { score: null, note: 'Chưa gõ chữ nào nên không tính điểm', extra: [['Chế độ', 'Bạn tự gõ'], ['WPM', '—']] };
       const wpm = this.wpm(m);
       const acc = m.correct / m.total * 100;
       return {
         score: Math.round(Math.min(wpm / 50, 1) * acc),
-        extra: [['Tốc độ', `${Math.round(wpm)} WPM`], ['Độ chính xác', `${acc.toFixed(1)}%`], ['Từ đúng', String(m.words)]]
+        extra: [['Chế độ', 'Bạn tự gõ'], ['Tốc độ', `${Math.round(wpm)} WPM`], ['Độ chính xác', `${acc.toFixed(1)}%`], ['Từ đúng', String(m.words)]]
       };
     }
   };
@@ -667,7 +708,7 @@
     $('pauseText').textContent = paused ? 'Tiếp tục' : 'Tạm dừng';
     $('pauseIcon').setAttribute('href', paused ? '#i-play' : '#i-pause');
     $('btnPause').setAttribute('aria-label', $('pauseText').textContent);
-    typing.input.readOnly = paused;
+    typing.input.readOnly = paused || typing.auto;
     showHud();
   }
 
@@ -830,6 +871,17 @@
     if (state.elapsed >= DURATION * 1000) finishTest('done');
   }
 
+  function resetRun() {
+    state.elapsed = 0;
+    state.rec = createRecorder();
+    state.last = 0;
+    state.hudFrames = 0;
+    state.hudTime = 0;
+    $('hudFps').textContent = '—';
+    $('hudMs').textContent = '—';
+    updateHudTime();
+  }
+
   function collectResult(status) {
     const id = state.queue[state.index];
     const stats = computeStats(state.rec);
@@ -838,7 +890,7 @@
     if (status === 'skipped') note = 'Đã bỏ qua nên không tính điểm';
     if (status === 'stopped') note = 'Dừng giữa chừng nên không tính điểm';
     state.results.push({
-      id, stats, status, note, extra: r.extra,
+      id, stats, status, note, extra: r.extra, auto: !!r.auto,
       score: status === 'done' ? r.score : null,
       duration: state.elapsed
     });
@@ -986,7 +1038,7 @@
       results, total,
       done: results.filter((r) => r.status === 'done').length,
       planned: state.queue.length,
-      onlyTyping: scored.length > 0 && scored.every((r) => r.id === 'typing'),
+      onlyTyping: scored.length > 0 && scored.every((r) => r.id === 'typing' && !r.auto),
       partial: scored.length < ORDER.length,
       testTime: results.reduce((a, r) => a + r.duration, 0),
       wallTime: state.wallTime,
@@ -1428,9 +1480,14 @@
 
     $('cards').addEventListener('click', (e) => {
       const b = e.target.closest('[data-test]');
-      if (b) runFull([b.dataset.test]);
+      if (!b) return;
+      typing.auto = true;
+      runFull([b.dataset.test]);
     });
-    $('btnAuto').addEventListener('click', () => runFull(ORDER));
+    $('btnAuto').addEventListener('click', () => {
+      typing.auto = true;
+      runFull(ORDER);
+    });
     $('btnPause').addEventListener('click', () => setPaused(!state.paused));
     $('btnResume').addEventListener('click', () => {
       setPaused(false);
@@ -1464,6 +1521,10 @@
     stage.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') showHud(); });
     document.addEventListener('keydown', (e) => { if (isTesting() && e.key === 'Tab') showHud(); });
 
+    $('modeSeg').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-mode]');
+      if (b) typing.setMode(b.dataset.mode === 'auto');
+    });
     $('langSeg').addEventListener('click', (e) => {
       const b = e.target.closest('[data-lang]');
       if (b) typing.setLang(b.dataset.lang);
