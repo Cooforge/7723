@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Kiểm tra thiết bị của bạn mạnh hay yếu: 6 bài đo FPS, độ mượt, độ phân giải trong 3 phút.">
+<title>⚡ Kiểm tra thiết bị mạnh hay yếu</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="bg"><i></i><i></i><i></i></div>
+<main id="app">
+  <header>
+    <h1>⚡ Kiểm Tra Thiết Bị <span>Mạnh hay Yếu?</span></h1>
+    <p>6 bài kiểm tra × 30 giây = 3 phút · FPS, độ mượt, độ phân giải</p>
+  </header>
+  <nav class="ctl" aria-label="Điều khiển">
+    <button id="bStart" class="pri">▶️ Bắt đầu</button>
+    <button id="bPause" disabled>⏸️ Tạm dừng</button>
+    <button id="bStop" disabled>⏹️ Dừng tất cả</button>
+    <button id="bReset">🔄 Làm lại</button>
+    <button id="bFs">🖥️ Auto Fullscreen</button>
+    <button id="bExit" disabled>🚪 Thoát toàn màn hình</button>
+  </nav>
+  <ol id="steps"></ol>
+  <section id="stageBox">
+    <div class="hud">
+      <div><small>🧪 Bài kiểm tra</small><b id="hN">—</b></div>
+      <div><small>⏳ Còn lại</small><b id="hL">—</b></div>
+      <div><small>🎞️ FPS</small><b id="hF">—</b></div>
+      <div><small>⏱️ ms / khung</small><b id="hM">—</b></div>
+      <div><small id="hVl">📏 Thông số</small><b id="hV">—</b></div>
+      <div class="pbs"><i class="pb"><u id="pT"></u></i><i class="pb"><u id="pA"></u></i></div>
+    </div>
+    <div id="stage">
+      <canvas id="cv"></canvas>
+      <div id="rate" hidden>
+        <button data-v="100" data-l="Rất rõ nét">😍 Rất rõ nét</button>
+        <button data-v="65" data-l="Tạm được">🙂 Tạm được</button>
+        <button data-v="30" data-l="Hơi mờ">😵 Hơi mờ</button>
+      </div>
+      <div id="ov">
+        <div class="ic" id="ovI">📱</div>
+        <h2 id="ovT">Sẵn sàng kiểm tra thiết bị?</h2>
+        <p id="ovS">6 bài × 30 giây = 3 phút. Hãy đóng bớt ứng dụng khác để kết quả chính xác hơn.</p>
+        <button id="ovB" class="pri">▶️ Bắt đầu kiểm tra</button>
+      </div>
+    </div>
+  </section>
+  <section id="res" hidden></section>
+</main>
+<div id="toast" role="status" hidden></div>
+<script src="script.js"></script>
+</body>
+</html>
