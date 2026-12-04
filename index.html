@@ -1,55 +1,196 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="vi">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="description" content="Kiểm tra thiết bị của bạn mạnh hay yếu: 6 bài đo FPS, độ mượt, độ phân giải trong 3 phút.">
-<title>⚡ Kiểm tra thiết bị mạnh hay yếu</title>
-<link rel="stylesheet" href="style.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a0e1f">
+  <meta name="description" content="Kiểm tra thiết bị của bạn mạnh hay yếu: điểm ảnh, FPS, Hz, gõ phím, cuộn màn hình, chuyển động tròn.">
+  <title>Kiểm Tra Thiết Bị Mạnh Hay Yếu</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='16' height='16' fill='%2310f0f0'/%3E%3Crect x='16' width='16' height='16' fill='%23e828d8'/%3E%3Crect y='16' width='16' height='16' fill='%23f8f020'/%3E%3Crect x='16' y='16' width='16' height='16' fill='%2318e830'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div class="bg"><i></i><i></i><i></i></div>
-<main id="app">
-  <header>
-    <h1>⚡ Kiểm Tra Thiết Bị <span>Mạnh hay Yếu?</span></h1>
-    <p>6 bài kiểm tra × 30 giây = 3 phút · FPS, độ mượt, độ phân giải</p>
-  </header>
-  <nav class="ctl" aria-label="Điều khiển">
-    <button id="bStart" class="pri">▶️ Bắt đầu</button>
-    <button id="bPause" disabled>⏸️ Tạm dừng</button>
-    <button id="bStop" disabled>⏹️ Dừng tất cả</button>
-    <button id="bReset">🔄 Làm lại</button>
-    <button id="bFs">🖥️ Auto Fullscreen</button>
-    <button id="bExit" disabled>🚪 Thoát toàn màn hình</button>
-  </nav>
-  <ol id="steps"></ol>
-  <section id="stageBox">
-    <div class="hud">
-      <div><small>🧪 Bài kiểm tra</small><b id="hN">—</b></div>
-      <div><small>⏳ Còn lại</small><b id="hL">—</b></div>
-      <div><small>🎞️ FPS</small><b id="hF">—</b></div>
-      <div><small>⏱️ ms / khung</small><b id="hM">—</b></div>
-      <div><small id="hVl">📏 Thông số</small><b id="hV">—</b></div>
-      <div class="pbs"><i class="pb"><u id="pT"></u></i><i class="pb"><u id="pA"></u></i></div>
+
+<svg xmlns="http://www.w3.org/2000/svg" class="sprite" aria-hidden="true">
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M7 4h3v16H7zM14 4h3v16h-3z"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/></symbol>
+  <symbol id="i-redo" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.5-5.8M20 3v5h-5"/></symbol>
+  <symbol id="i-skip" viewBox="0 0 24 24"><path d="M5 5l9 7-9 7zM18 5v14"/></symbol>
+  <symbol id="i-full" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></symbol>
+  <symbol id="i-exit" viewBox="0 0 24 24"><path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></symbol>
+  <symbol id="i-pixel" viewBox="0 0 24 24"><path d="M3 3h6v6H3zM15 3h6v6h-6zM9 9h6v6H9zM3 15h6v6H3zM15 15h6v6h-6z"/></symbol>
+  <symbol id="i-ufo" viewBox="0 0 24 24"><ellipse cx="12" cy="13" rx="10" ry="4"/><path d="M7 11a5 5 0 0 1 10 0M8 20l1-2M16 20l-1-2M12 21v-2"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></symbol>
+  <symbol id="i-scroll" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="6"/><path d="M12 6v5M9.5 15l2.5 2.5 2.5-2.5"/></symbol>
+  <symbol id="i-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="18" cy="7" r="2.5"/><circle cx="12" cy="12" r="2"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 10v10h14V10M10 20v-6h4v6"/></symbol>
+  <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4 18a9 9 0 1 1 16 0M12 14l4-5"/><circle cx="12" cy="15" r="1.5"/></symbol>
+  <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></symbol>
+  <symbol id="i-chip" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M8 4h8v6a4 4 0 0 1-8 0zM8 6H4c0 3 2 4 4 4M16 6h4c0 3-2 4-4 4M12 14v4M8 20h8"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3l10 18H2zM12 10v5M12 18h.01"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v16M5 13l7 7 7-7"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 20V4M5 11l7-7 7 7"/></symbol>
+  <symbol id="i-pulse" viewBox="0 0 24 24"><path d="M2 12h4l3-8 5 16 3-8h5"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></symbol>
+</svg>
+
+<!-- ===== TRANG CHỦ ===== -->
+<div id="home">
+  <header class="hero">
+    <canvas id="heroNoise" aria-hidden="true"></canvas>
+    <div class="hero-card">
+      <span class="badge"><svg class="ic"><use href="#i-bolt"/></svg> 5 bài kiểm tra × 30 giây</span>
+      <h1>Thiết bị của bạn <span class="grad">mạnh hay yếu?</span></h1>
+      <p>Đo FPS, tần số quét, độ ổn định khung hình, điểm ảnh và tốc độ gõ phím ngay trên trình duyệt.</p>
+      <button type="button" id="btnAuto" class="btn primary xl"><svg class="ic"><use href="#i-full"/></svg> Test Auto toàn màn hình</button>
+      <div class="live">
+        <div><svg class="ic"><use href="#i-gauge"/></svg><small>FPS hiện tại</small><b id="homeFps">…</b></div>
+        <div><svg class="ic"><use href="#i-monitor"/></svg><small>Tần số quét ước tính</small><b id="homeHz">…</b></div>
+        <div><svg class="ic"><use href="#i-clock"/></svg><small>Thời gian đo</small><b>150 giây</b></div>
+      </div>
     </div>
-    <div id="stage">
-      <canvas id="cv"></canvas>
-      <div id="rate" hidden>
-        <button data-v="100" data-l="Rất rõ nét">😍 Rất rõ nét</button>
-        <button data-v="65" data-l="Tạm được">🙂 Tạm được</button>
-        <button data-v="30" data-l="Hơi mờ">😵 Hơi mờ</button>
+  </header>
+
+  <main class="wrap">
+    <h2><svg class="ic"><use href="#i-trophy"/></svg> 5 bài kiểm tra</h2>
+    <div id="cards" class="cards"></div>
+
+    <div class="note">
+      <svg class="ic"><use href="#i-alert"/></svg>
+      <p>Có màu sắc thay đổi và chuyển động nhanh. Người nhạy cảm với ánh sáng nên cân nhắc. Để đo chuẩn: tắt chế độ tiết kiệm pin, đóng bớt ứng dụng và giữ tab này luôn mở.</p>
+    </div>
+
+    <h2><svg class="ic"><use href="#i-globe"/></svg> Trình duyệt và môi trường hiển thị</h2>
+    <div id="envHome" class="info-grid"></div>
+
+    <div class="note">
+      <svg class="ic"><use href="#i-info"/></svg>
+      <p>Kết quả là số đo thực tế của trình duyệt, không phải phần cứng thuần. FPS không vượt quá tần số quét mà trình duyệt cấp. Hz là giá trị ước tính. Điểm chết trên màn hình cần bạn tự quan sát.</p>
+    </div>
+  </main>
+</div>
+
+<!-- ===== MÀN HÌNH KIỂM TRA ===== -->
+<div id="stage" class="stage" hidden>
+  <div class="hud-top">
+    <div class="hud-title">
+      <svg class="ic"><use id="hudIcon" href="#i-pixel"/></svg>
+      <div><b id="hudName"></b><small id="hudStep"></small></div>
+    </div>
+    <div class="hud-metrics">
+      <div><small>FPS</small><b id="hudFps">—</b></div>
+      <div><small>ms</small><b id="hudMs">—</b></div>
+      <div><small>Còn</small><b id="hudTime">30s</b></div>
+    </div>
+    <div class="progress"><i id="hudProgress"></i></div>
+  </div>
+
+  <div id="play" class="play">
+    <canvas id="canvas"></canvas>
+
+    <div id="typing" class="typing" hidden>
+      <div class="seg" id="langSeg">
+        <button type="button" data-lang="vi" class="on">Tiếng Việt</button>
+        <button type="button" data-lang="plain">Không dấu</button>
+        <button type="button" data-lang="en">English</button>
       </div>
-      <div id="ov">
-        <div class="ic" id="ovI">📱</div>
-        <h2 id="ovT">Sẵn sàng kiểm tra thiết bị?</h2>
-        <p id="ovS">6 bài × 30 giây = 3 phút. Hãy đóng bớt ứng dụng khác để kết quả chính xác hơn.</p>
-        <button id="ovB" class="pri">▶️ Bắt đầu kiểm tra</button>
+      <div class="type-stats">
+        <span>WPM <b id="tWpm">0</b></span>
+        <span>Chính xác <b id="tAcc">100%</b></span>
+        <span>Từ đúng <b id="tWords">0</b></span>
       </div>
+      <div id="typeText" class="type-text"></div>
+      <small id="typeHint" class="type-hint"></small>
+      <textarea id="typeInput" rows="2" placeholder="Gõ chữ vào đây…" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Ô gõ chữ"></textarea>
+    </div>
+
+    <div id="scroller" class="scroller" hidden></div>
+
+    <div id="pixelBar" class="pixel-bar" hidden>
+      <span id="pixelName"></span>
+      <button type="button" id="pixelPrev" class="btn small">‹ Trước</button>
+      <button type="button" id="pixelNext" class="btn small">Tiếp ›</button>
+      <button type="button" id="pixelFlag" class="btn small warn"><svg class="ic"><use href="#i-alert"/></svg> Thấy điểm lỗi</button>
+    </div>
+
+    <div id="countdown" class="overlay" hidden>
+      <svg class="ic big"><use id="cdIcon" href="#i-pixel"/></svg>
+      <h3 id="cdName"></h3>
+      <p id="cdHelp"></p>
+      <div id="cdNum" class="cd-num">3</div>
+    </div>
+
+    <div id="pausedOverlay" class="overlay" hidden>
+      <svg class="ic big"><use href="#i-pause"/></svg>
+      <h3>Đã tạm dừng</h3>
+      <p>Thời gian và số đo đang được giữ nguyên.</p>
+      <button type="button" id="btnResume" class="btn primary"><svg class="ic"><use href="#i-play"/></svg> Tiếp tục</button>
+    </div>
+  </div>
+
+  <div class="hud-bottom">
+    <button type="button" id="btnPause" class="ctl"><svg class="ic"><use id="pauseIcon" href="#i-pause"/></svg><span id="pauseText">Tạm dừng</span></button>
+    <button type="button" id="btnRestart" class="ctl"><svg class="ic"><use href="#i-redo"/></svg><span>Làm lại</span></button>
+    <button type="button" id="btnSkip" class="ctl"><svg class="ic"><use href="#i-skip"/></svg><span>Bỏ qua</span></button>
+    <button type="button" id="btnStop" class="ctl danger"><svg class="ic"><use href="#i-stop"/></svg><span>Dừng tất cả</span></button>
+    <button type="button" id="btnFs" class="ctl"><svg class="ic"><use id="fsIcon" href="#i-full"/></svg><span id="fsText">Toàn màn hình</span></button>
+  </div>
+</div>
+
+<!-- ===== KẾT QUẢ ===== -->
+<div id="results" class="wrap results" hidden>
+  <section class="score-hero">
+    <div class="ring">
+      <svg viewBox="0 0 120 120" aria-hidden="true">
+        <circle cx="60" cy="60" r="52" class="ring-bg"/>
+        <circle cx="60" cy="60" r="52" class="ring-fg" id="ringFg"/>
+      </svg>
+      <div><b id="totalScore">0</b><small>/ 100 điểm</small></div>
+    </div>
+    <div>
+      <h2 id="rankTitle"></h2>
+      <p id="rankDesc"></p>
     </div>
   </section>
-  <section id="res" hidden></section>
-</main>
-<div id="toast" role="status" hidden></div>
+
+  <div class="actions">
+    <button type="button" id="btnDownload" class="btn primary"><svg class="ic"><use href="#i-download"/></svg> Tải ảnh</button>
+    <button type="button" id="btnShare" class="btn"><svg class="ic"><use href="#i-share"/></svg> Chia sẻ</button>
+    <button type="button" id="btnAgain" class="btn"><svg class="ic"><use href="#i-redo"/></svg> Làm lại</button>
+    <button type="button" id="btnHome" class="btn"><svg class="ic"><use href="#i-home"/></svg> Trang chủ</button>
+  </div>
+
+  <h2><svg class="ic"><use href="#i-gauge"/></svg> Kết quả cuối cùng</h2>
+  <div id="summary" class="tiles"></div>
+
+  <h2><svg class="ic"><use href="#i-trophy"/></svg> Điểm từng bài</h2>
+  <div id="testResults" class="cards"></div>
+
+  <h2><svg class="ic"><use href="#i-pulse"/></svg> Biểu đồ FPS (mỗi 0,5 giây)</h2>
+  <div class="panel">
+    <canvas id="chart"></canvas>
+    <div id="legend" class="legend"></div>
+  </div>
+
+  <h2><svg class="ic"><use href="#i-globe"/></svg> Trình duyệt và môi trường hiển thị</h2>
+  <div id="envResult" class="info-grid"></div>
+
+  <h2><svg class="ic"><use href="#i-download"/></svg> Ảnh kết quả</h2>
+  <p class="muted">Nếu nút tải không hoạt động (trình duyệt trong Zalo, Facebook…), hãy nhấn giữ ảnh để lưu.</p>
+  <img id="reportImg" class="report-img" alt="Ảnh kết quả kiểm tra thiết bị">
+</div>
+
+<button type="button" id="fsFloat" class="btn fs-float" hidden><svg class="ic"><use href="#i-exit"/></svg> Thoát toàn màn hình</button>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<canvas id="confetti" class="confetti" aria-hidden="true"></canvas>
+<noscript><p style="padding:20px">Vui lòng bật JavaScript để chạy bài kiểm tra.</p></noscript>
 <script src="script.js"></script>
 </body>
 </html>
