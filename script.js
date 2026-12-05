@@ -7,7 +7,7 @@ for (let r = 0; r < 6; r++) for (let g = 0; g < 6; g++) for (let b = 0; b < 6; b
 let seed = 2463534242;
 const rnd = () => (seed ^= seed << 13, seed ^= seed >>> 17, seed ^= seed << 5, seed >>> 0);
 const G = [[850, 'S', 'Cực mạnh 🔥'], [650, 'A', 'Rất mạnh 🚀'], [450, 'B', 'Khá tốt 👍'], [250, 'C', 'Trung bình 🙂'], [0, 'D', 'Yếu 🐢']];
-let cols = 1, rows = 1, cells = 1, run = false, paused = false, raf = 0, st = null, lastFS = true, R = null, items = [];
+let cols = 1, rows = 1, cells = 1, run = false, paused = false, raf = 0, st = null, lastFS = true, R = null, items = [], ti = 0, res = [];
 
 const fmt = n => n >= 1e9 ? (n / 1e9).toFixed(2) + 'B' : n >= 1e6 ? (n / 1e6).toFixed(2) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'K' : Math.round(n) + '';
 const isFS = () => !!(document.fullscreenElement || document.webkitFullscreenElement) || stage.classList.contains('pfs');
@@ -21,7 +21,7 @@ function resize() {
   cv.width = Math.max(1, Math.round(r.width)); cv.height = Math.max(1, Math.round(r.height));
   cols = Math.ceil(cv.width / CELL); rows = Math.ceil(cv.height / CELL); cells = cols * rows;
   stage.classList.toggle('fs', isFS() && !stage.classList.contains('pfs'));
-  fillAll();
+  if (run && ti) { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cv.width, cv.height); } else fillAll();
 }
 let rt; const rs = () => { clearTimeout(rt); rt = setTimeout(resize, 120); };
 addEventListener('resize', rs);
@@ -49,13 +49,43 @@ function draw(n) {
     ctx.fillRect((p % w) * CELL, ((p / w) | 0) * CELL, CELL, CELL);
   }
 }
-const newState = () => ({ t: 0, last: 0, frames: 0, n: 500, grow: 2, sumN: 0, nf: 0, maxN: 0, wF: 0, wT: 0, fps: [], all: [], dts: [], refresh: 60 });
+const T = [{ name: 'Pixel Screen Test', icon: '🎨', w: 1 }, { name: 'Circle Test FPS', icon: '⚪', w: 4 }];
+const CC = ['#ff0000', '#0000ff', '#ffa500', '#ff00ff', '#4b0082', '#adff2f', '#00ff00', '#00bfff', '#7b68ee', '#ffffff', '#7fffd4', '#8b0000', '#ff4500', '#800080'];
+const rf = () => rnd() / 4294967296;
+let cx, cy, vx, vy, cr, cc, cap = 0;
+// Circle Test: mở rộng mảng hình tròn khi số lượng nhân đôi (không giới hạn)
+function ensure(n) {
+  if (n <= cap) return;
+  const m = Math.max(n, cap * 2, 1024), W = cv.width, H = cv.height;
+  const F = a => { const b = new Float32Array(m); if (cap) b.set(a); return b; };
+  cx = F(cx); cy = F(cy); vx = F(vx); vy = F(vy); cr = F(cr);
+  const c2 = new Uint8Array(m); if (cap) c2.set(cc); cc = c2;
+  for (let i = cap; i < m; i++) {
+    const a = rf() * 6.2832, v = 40 + rf() * 200;
+    cr[i] = 4 + rf() ** 2 * 34; cx[i] = cr[i] + rf() * Math.max(1, W - 2 * cr[i]); cy[i] = cr[i] + rf() * Math.max(1, H - 2 * cr[i]);
+    vx[i] = Math.cos(a) * v; vy[i] = Math.sin(a) * v; cc[i] = rnd() % 14;
+  }
+  cap = m;
+}
+function drawC(n, dt) {
+  ensure(n);
+  const W = cv.width, H = cv.height, s = dt / 1000;
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+  for (let i = 0; i < n; i++) {
+    const r = cr[i]; let x = cx[i] + vx[i] * s, y = cy[i] + vy[i] * s;
+    if (x < r || x > W - r) { vx[i] = -vx[i]; x = Math.min(W - r, Math.max(r, x)); }
+    if (y < r || y > H - r) { vy[i] = -vy[i]; y = Math.min(H - r, Math.max(r, y)); }
+    cx[i] = x; cy[i] = y;
+    ctx.fillStyle = CC[cc[i]]; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.fill();
+  }
+}
+const newState = () => ({ t: 0, last: 0, frames: 0, n: ti ? 100 : 500, grow: 2, sumN: 0, nf: 0, maxN: 0, wF: 0, wT: 0, fps: [], all: [], dts: [], refresh: 60 });
 
 function adapt(fps) {
   const r = st.refresh;
   if (fps >= r * .9) st.n = Math.ceil(st.n * st.grow);                       // tăng nhanh (x2)
   else if (fps < r * .75) {                                                   // giảm từ từ
-    st.n = Math.max(100, Math.floor(st.n * (fps < r * .4 ? .8 : .92)));
+    st.n = Math.max(20, Math.floor(st.n * (fps < r * .4 ? .8 : .92)));
     st.grow = 1.08;                                                           // sau lần quá tải đầu: tinh chỉnh mịn
   }
 }
@@ -65,8 +95,8 @@ function hud(fps, ms) {
   $('sCur').textContent = fmt(st.n);
   $('sFps').textContent = fps.toFixed(0);
   $('sMs').textContent = ms.toFixed(1);
-  $('prog').style.width = Math.min(100, st.t / D * 100) + '%';
-  $('tm').textContent = (Math.min(st.t, D) / 1000).toFixed(1) + ' / 30s';
+  $('prog').style.width = (ti * D + Math.min(st.t, D)) / (T.length * D) * 100 + '%';
+  $('tm').textContent = `Bài ${ti + 1}/${T.length} · ${T[ti].name} · ${(Math.min(st.t, D) / 1000).toFixed(1)} / 30s`;
 }
 function loop(ts) {
   if (!run || paused) return;
@@ -77,7 +107,7 @@ function loop(ts) {
     st.dts.push(dt);
     if (st.frames === 30) st.refresh = Math.min(360, Math.max(30, 1000 / st.dts.slice().sort((a, b) => a - b)[15]));
   } else { st.sumN += st.n; st.nf++; st.maxN = Math.max(st.maxN, st.n); }
-  draw(st.n);
+  ti ? drawC(st.n, dt) : draw(st.n);
   if (st.wT >= 250) {
     const fps = st.wF * 1000 / st.wT, ms = st.wT / st.wF; st.wF = 0; st.wT = 0;
     if (st.frames > 30) { st.all.push(fps); if (st.grow < 2) st.fps.push(fps); adapt(fps); }
@@ -89,7 +119,7 @@ function loop(ts) {
 
 function start(fs) {
   cancelAnimationFrame(raf);
-  lastFS = fs; st = newState(); run = true; paused = false;
+  lastFS = fs; ti = 0; res = []; cap = 0; st = newState(); run = true; paused = false;
   $('result').hidden = true; $('bPause').textContent = '⏸️ Tạm dừng';
   stage.classList.add('on');
   if (fs && !isFS()) enterFS();
@@ -108,24 +138,31 @@ function stop() {
   ['sMax', 'sAvg', 'sCur', 'sFps', 'sMs'].forEach(i => $(i).textContent = '0');
   toast('⏹️ Đã dừng tất cả');
 }
+function calc(s, q) {
+  const f = s.fps.length > 3 ? s.fps : s.all, n = Math.max(1, f.length), mean = f.reduce((a, b) => a + b, 0) / n || 0;
+  const sd = Math.sqrt(f.reduce((a, b) => a + (b - mean) ** 2, 0) / n), avgN = s.sumN / Math.max(1, s.nf);
+  const stab = mean ? Math.max(0, Math.min(100, 100 - sd / mean * 100)) : 0;
+  return { name: q.name, icon: q.icon, t: s.t / 1000, frames: s.frames, af: s.frames * 1000 / s.t, min: f.length ? Math.min(...f) : 0, max: f.length ? Math.max(...f) : 0, stab, avgN, maxN: s.maxN, score: Math.round(100 * Math.log2(1 + avgN * q.w / 1000) * (.7 + .3 * stab / 100)) };
+}
 function finish() {
-  run = false; cancelAnimationFrame(raf); hud(st.frames * 1000 / st.t, st.t / st.frames);
-  stage.classList.remove('on'); exitFS(); report();
+  res.push(calc(st, T[ti]));
+  if (ti < T.length - 1) {                     // chuyển sang bài tiếp theo, giữ nguyên toàn màn hình
+    ti++; cap = 0; st = newState(); resize();
+    toast(`${T[ti].icon} Bài ${ti + 1}/${T.length}: ${T[ti].name}`);
+    raf = requestAnimationFrame(loop); return;
+  }
+  run = false; cancelAnimationFrame(raf); stage.classList.remove('on'); exitFS(); report();
 }
 
 function report() {
-  const f = st.fps.length > 3 ? st.fps : st.all, n = Math.max(1, f.length);
-  const mean = f.reduce((a, b) => a + b, 0) / n || 0;
-  const sd = Math.sqrt(f.reduce((a, b) => a + (b - mean) ** 2, 0) / n);
-  const stab = mean ? Math.max(0, Math.min(100, 100 - sd / mean * 100)) : 0;
-  const avgN = st.sumN / Math.max(1, st.nf);
-  const score = Math.round(100 * Math.log2(1 + avgN / 1000) * (.7 + .3 * stab / 100));
-  const g = G.find(x => score >= x[0]);
-  R = { t: st.t / 1000, af: st.frames * 1000 / st.t, min: f.length ? Math.min(...f) : 0, max: f.length ? Math.max(...f) : 0, ms: st.t / st.frames, stab, avgN, maxN: st.maxN, score, grade: g[1], label: g[2] };
+  const L = res.length, tt = res.reduce((a, r) => a + r.t, 0), fr = res.reduce((a, r) => a + r.frames, 0);
+  const total = res.reduce((a, r) => a + r.score, 0), g = G.find(x => total / L >= x[0]);
+  R = { t: tt, af: fr / tt, min: Math.min(...res.map(r => r.min)), max: Math.max(...res.map(r => r.max)), ms: tt * 1000 / fr, stab: res.reduce((a, r) => a + r.stab, 0) / L, score: total, grade: g[1], label: g[2] };
   items = [['⏱️', 'Tổng thời gian', R.t.toFixed(1) + ' s'], ['📊', 'FPS trung bình', R.af.toFixed(1)], ['📉', 'FPS thấp nhất', R.min.toFixed(1)],
     ['📈', 'FPS cao nhất', R.max.toFixed(1)], ['🎞️', 'Khung hình TB', R.ms.toFixed(2) + ' ms'], ['🎯', 'Độ ổn định FPS', R.stab.toFixed(1) + '%'],
-    ['🚀', 'Pixel tối đa', fmt(R.maxN)], ['🧮', 'Pixel trung bình', fmt(R.avgN)], ['🖥️', 'Điểm Pixel Screen Test', R.score + ' điểm']];
-  $('grid').innerHTML = items.map(([i, l, v], k) => `<div class="card" style="--i:${k}"><span>${i}</span><small>${l}</small><b>${v}</b></div>`).join('');
+    ...res.map(r => [r.icon, r.name, r.score + ' điểm', `FPS ${r.af.toFixed(1)} · TB ${fmt(r.avgN)} · Tối đa ${fmt(r.maxN)}`]),
+    ['🏅', 'Tổng điểm', total + ' điểm']];
+  $('grid').innerHTML = items.map(([i, l, v, d], k) => `<div class="card" style="--i:${k}"><span>${i}</span><small>${l}</small><b>${v}</b>${d ? `<small>${d}</small>` : ''}</div>`).join('');
   $('grade').textContent = R.grade; $('label').textContent = 'Xếp loại: ' + R.label;
   const el = $('score'), t0 = performance.now();
   (function up(t) { const p = Math.min(1, (t - t0) / 1200); el.textContent = Math.round(R.score * (1 - (1 - p) ** 3)); if (p < 1) requestAnimationFrame(up); })(t0);
@@ -140,7 +177,7 @@ function card() {
   for (let i = 0; i < 700; i++) { x.fillStyle = pal[rnd() % 216]; x.globalAlpha = .12; x.fillRect((rnd() % 90) * 12, (rnd() % 112) * 12, 12, 12); }
   x.globalAlpha = 1; x.fillStyle = '#fff'; x.textAlign = 'center';
   const F = s => `${s}px system-ui,"Segoe UI",sans-serif`;
-  x.font = 'bold ' + F(58); x.fillText('🖥️ Pixel Screen Test', 540, 130);
+  x.font = 'bold ' + F(58); x.fillText('🖥️ Kiểm tra hiệu năng', 540, 130);
   x.font = '900 ' + F(300); x.fillText(R.grade, 540, 470);
   x.font = 'bold ' + F(56); x.fillText(R.label, 540, 570);
   x.font = F(48); x.fillText('Tổng điểm: ' + R.score, 540, 660);
@@ -159,7 +196,7 @@ function download() {
 }
 async function share() {
   if (!R) return;
-  const text = `Thiết bị của mình đạt ${R.score} điểm, xếp loại ${R.grade} (${R.label.replace(/\s\S+$/, '')}) trong Pixel Screen Test!`;
+  const text = `Thiết bị của mình đạt ${R.score} điểm, xếp loại ${R.grade} (${R.label.replace(/\s\S+$/, '')}) trong bài kiểm tra hiệu năng!`;
   try {
     const blob = await new Promise(r => card().toBlob(r, 'image/png'));
     const file = new File([blob], 'pixel-screen-test.png', { type: 'image/png' });
