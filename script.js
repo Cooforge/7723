@@ -49,7 +49,7 @@ function draw(n) {
     ctx.fillRect((p % w) * CELL, ((p / w) | 0) * CELL, CELL, CELL);
   }
 }
-const T = [{ name: 'Pixel Screen Test', icon: '🎨', w: 1 }, { name: 'Circle Test FPS', icon: '⚪', w: 4 }, { fixed: true, name: 'UFO Motion Test FPS', icon: '🛸', w: 3 }, { name: 'Typing Speed Test', icon: '⌨️', w: 1, k: 12, unit: ' WPM' }, { name: 'Animation Test', icon: '📱', w: 30, unit: ' cửa sổ' }, { name: 'Scrolling Screen Test', icon: '📜', w: 1, unit: ' px/s' }];
+const T = [{ name: 'Pixel Screen Test', icon: '🎨', w: 1 }, { name: 'Circle Test FPS', icon: '⚪', w: 4 }, { fixed: true, name: 'UFO Motion Test FPS', icon: '🛸', w: 3 }, { fixed: true, kpf: 500, name: 'Typing Speed Test', icon: '⌨️', w: 1, k: 12, unit: ' WPM' }, { fixed: true, name: 'Animation Test', icon: '📱', w: 30, unit: ' cửa sổ' }, { fixed: true, name: 'Scrolling Screen Test', icon: '📜', w: 1, unit: ' px/s' }];
 const CC = ['#ff0000', '#0000ff', '#ffa500', '#ff00ff', '#4b0082', '#adff2f', '#00ff00', '#00bfff', '#7b68ee', '#ffffff', '#7fffd4', '#8b0000', '#ff4500', '#800080'];
 const rf = () => rnd() / 4294967296;
 let cx, cy, vx, vy, cr, cc, cap = 0;
@@ -138,7 +138,7 @@ function drawT(n, dt, fr) {
     tW = cv.width; tH = cv.height;
     const r = tb.getBoundingClientRect(); tmax = Math.max(100, ((r.width / 8.4 | 0) * (r.height / 20 | 0) * .9) | 0);
   }
-  tacc += n * dt / 1000; const k = tacc | 0; tacc -= k;
+  const k = n;                                  // 500 ký tự mỗi khung hình => WPM = ký tự × FPS × 12
   const f = document.createDocumentFragment();
   for (let i = 0; i < k; i++) { const e = document.createElement('i'); e.textContent = TXT[tp++ % TXT.length]; e.className = 'c' + (tp & 3); f.appendChild(e); }
   tb.appendChild(f);
@@ -159,7 +159,7 @@ function drawA(n, dt, fr) {
   aT += dt / 1000;
   while (ac.length < n) {
     const e = aTpl.cloneNode(true); e.className = 'aw k' + (ac.length & 3); ab.appendChild(e); ac.push(e);
-    aph.push(rf()); aix.push(rnd() & 3); atx.push((rf() - .5) * W * .5); aty.push((rf() - .5) * H * .25);
+    aph.push(((ac.length - 1) & 3) * .25 + rf() * .04); aix.push((ac.length - 1) & 3); atx.push((rf() - .5) * W * .5); aty.push((rf() - .5) * H * .25);
   }
   while (ac.length > n) { ab.removeChild(ac.pop()); aph.pop(); aix.pop(); atx.pop(); aty.pop(); }
   const cw = aG.cw, ch = aG.ch, s0 = 48 / cw, iy = H - 38;
@@ -193,10 +193,10 @@ function drawS(n, dt, fr) {
   while (sq.length && sq[0].b < sy - 300) sf.removeChild(sq.shift().e);   // thu hồi thẻ đã cuộn qua
   sf.style.transform = `translate3d(0,${-sy.toFixed(1)}px,0)`;
 }
-const newState = () => ({ t: 0, last: 0, frames: 0, n: [500, 100, 4, 200, 6, 600][ti], grow: 2, sumN: 0, nf: 0, maxN: 0, wF: 0, wT: 0, fps: [], all: [], dts: [], refresh: 60 });
+const newState = () => ({ t: 0, last: 0, frames: 0, n: [500, 100, 4, 500, 4, 30000][ti], grow: 2, sumN: 0, nf: 0, maxN: 0, wF: 0, wT: 0, fps: [], all: [], dts: [], refresh: 60 });
 
 function adapt(fps) {
-  if (ti === 2) return;                       // UFO: cố định 4 UFO, không nhân đôi
+  if (ti === 2 || ti === 3 || ti === 4 || ti === 5) return;                       // UFO: cố định 4 UFO, không nhân đôi
   const r = st.refresh;
   if (fps >= r * .9) st.n = Math.ceil(st.n * st.grow);                       // tăng nhanh (x2)
   else if (fps < r * .75) {                                                   // giảm từ từ
@@ -210,6 +210,7 @@ function hud(fps, ms) {
   $('sCur').textContent = fmt((ti === 3 ? 12 : 1) * st.n);
   $('sFps').textContent = fps.toFixed(0);
   $('sMs').textContent = ms.toFixed(1);
+  $('sWpm').textContent = ti === 3 ? fmt(T[3].kpf * fps * 12) : '0';
   $('prog').style.width = (ti * D + Math.min(st.t, D)) / (T.length * D) * 100 + '%';
   $('tm').textContent = `Bài ${ti + 1}/${T.length} · ${T[ti].name} · ${(Math.min(st.t, D) / 1000).toFixed(1)} / 30s`;
 }
@@ -250,19 +251,19 @@ function stop() {
   run = false; paused = false; cancelAnimationFrame(raf);
   stage.classList.remove('on', 'uf', 'ty', 'an', 'sr'); exitFS();
   $('bPause').textContent = '⏸️ Tạm dừng'; $('prog').style.width = '0'; $('tm').textContent = '0.0 / 30s';
-  ['sMax', 'sAvg', 'sCur', 'sFps', 'sMs'].forEach(i => $(i).textContent = '0');
+  ['sMax', 'sAvg', 'sCur', 'sFps', 'sMs', 'sWpm'].forEach(i => $(i).textContent = '0');
   toast('⏹️ Đã dừng tất cả');
 }
 function calc(s, q) {
   const f = s.fps.length > 3 ? s.fps : s.all, n = Math.max(1, f.length), mean = f.reduce((a, b) => a + b, 0) / n || 0;
   const sd = Math.sqrt(f.reduce((a, b) => a + (b - mean) ** 2, 0) / n), avgN = s.sumN / Math.max(1, s.nf);
   const stab = mean ? Math.max(0, Math.min(100, 100 - sd / mean * 100)) : 0;
-  return { k: q.k || 1, unit: q.unit || '', fixed: q.fixed, ms: s.t / s.frames, name: q.name, icon: q.icon, t: s.t / 1000, frames: s.frames, af: s.frames * 1000 / s.t, min: f.length ? Math.min(...f) : 0, max: f.length ? Math.max(...f) : 0, stab, avgN, maxN: s.maxN, score: Math.round(q.fixed ? 1000 * Math.min(1, s.frames * 1000 / s.t / s.refresh) * (.7 + .3 * stab / 100) : 100 * Math.log2(1 + avgN * q.w / 1000) * (.7 + .3 * stab / 100)) };
+  return { kpf: q.kpf, k: q.k || 1, unit: q.unit || '', fixed: q.fixed, ms: s.t / s.frames, name: q.name, icon: q.icon, t: s.t / 1000, frames: s.frames, af: s.frames * 1000 / s.t, min: f.length ? Math.min(...f) : 0, max: f.length ? Math.max(...f) : 0, stab, avgN, maxN: s.maxN, score: Math.round(q.fixed ? 1000 * Math.min(1, s.frames * 1000 / s.t / s.refresh) * (.7 + .3 * stab / 100) : 100 * Math.log2(1 + avgN * q.w / 1000) * (.7 + .3 * stab / 100)) };
 }
 function finish() {
   res.push(calc(st, T[ti]));
   if (ti < T.length - 1) {                     // chuyển sang bài tiếp theo, giữ nguyên toàn màn hình
-    ti++; cap = 0; st = newState(); stage.classList.toggle('uf', ti === 2); stage.classList.toggle('ty', ti === 3); stage.classList.toggle('an', ti === 4); stage.classList.toggle('sr', ti === 5); resize();
+    ti++; cap = 0; st = newState(); stage.classList.toggle('uf', ti >= 2 && ti !== 4 || ti === 4); stage.classList.toggle('ty', ti === 3); stage.classList.toggle('an', ti === 4); stage.classList.toggle('sr', ti === 5); resize();
     toast(`${T[ti].icon} Bài ${ti + 1}/${T.length}: ${T[ti].name}`);
     raf = requestAnimationFrame(loop); return;
   }
@@ -270,13 +271,14 @@ function finish() {
 }
 
 function report() {
-  const L = res.length, tt = res.reduce((a, r) => a + r.t, 0), fr = res.reduce((a, r) => a + r.frames, 0);
+  const rt = res.find(r => r.kpf), L = res.length, tt = res.reduce((a, r) => a + r.t, 0), fr = res.reduce((a, r) => a + r.frames, 0);
   const total = res.reduce((a, r) => a + r.score, 0), g = G.find(x => total / L >= x[0]);
   R = { t: tt, af: fr / tt, min: Math.min(...res.map(r => r.min)), max: Math.max(...res.map(r => r.max)), ms: tt * 1000 / fr, stab: res.reduce((a, r) => a + r.stab, 0) / L, score: total, grade: g[1], label: g[2] };
   items = [['⏱️', 'Tổng thời gian', R.t.toFixed(1) + ' s'], ['📊', 'FPS trung bình', R.af.toFixed(1)], ['📉', 'FPS thấp nhất', R.min.toFixed(1)],
     ['📈', 'FPS cao nhất', R.max.toFixed(1)], ['🎞️', 'Khung hình TB', R.ms.toFixed(2) + ' ms'], ['🎯', 'Độ ổn định FPS', R.stab.toFixed(1) + '%'],
-    ...res.map(r => [r.icon, r.name, r.score + ' điểm', r.fixed ? `FPS ${r.af.toFixed(1)} · ${r.ms.toFixed(1)} ms` : `FPS ${r.af.toFixed(1)} · TB ${fmt(r.avgN * r.k)}${r.unit} · Tối đa ${fmt(r.maxN * r.k)}${r.unit}`]),
+    ...res.map(r => [r.icon, r.name, r.score + ' điểm', r.fixed ? `FPS ${r.af.toFixed(1)} · ${r.ms.toFixed(1)} ms${r.kpf ? ` · ${fmt(r.kpf * r.af * 12)} WPM` : ''}` : `FPS ${r.af.toFixed(1)} · TB ${fmt(r.avgN * r.k)}${r.unit} · Tối đa ${fmt(r.maxN * r.k)}${r.unit}`]),
     ['🏅', 'Tổng điểm', total + ' điểm']];
+  if (rt) items.splice(items.length - 1, 0, ['⌨️', 'Tốc độ gõ (WPM)', fmt(rt.kpf * rt.af * 12) + ' WPM', `Thấp nhất ${fmt(rt.kpf * rt.min * 12)} · Cao nhất ${fmt(rt.kpf * rt.max * 12)}`]);
   $('grid').innerHTML = items.map(([i, l, v, d], k) => `<div class="card" style="--i:${k}"><span>${i}</span><small>${l}</small><b>${v}</b>${d ? `<small>${d}</small>` : ''}</div>`).join('');
   $('grade').textContent = R.grade; $('label').textContent = 'Xếp loại: ' + R.label;
   const el = $('score'), t0 = performance.now();
