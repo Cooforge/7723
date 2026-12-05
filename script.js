@@ -2,20 +2,22 @@
 (() => {
   const DURATION = 30;      // giây cho mỗi bài
   const COUNTDOWN = 3;      // giây đếm ngược (cũng dùng để đo tần số quét)
-  const ORDER = ['pixel', 'ufo', 'typing', 'scroll', 'circle'];
+  const ORDER = ['pixel', 'ufo', 'typing', 'scroll', 'circle', 'anim'];
   const AUTO_CPS = 20;      // số ký tự mỗi giây khi tự động gõ
 
   const TESTS = {
-    pixel:  { name: 'Pixel Screen Test', sub: 'Kiểm tra điểm ảnh màn hình', icon: 'i-pixel', color: '#22d3ee', weight: 20,
+    pixel:  { name: 'Pixel Screen Test', sub: 'Kiểm tra điểm ảnh màn hình', icon: 'i-pixel', color: '#22d3ee', weight: 15,
               help: 'Quan sát điểm chết hoặc kẹt màu. Chạm màn hình để hiện nút, chạm tiếp để đổi mẫu. Nếu thấy lỗi, bấm “Thấy điểm lỗi”.' },
-    ufo:    { name: 'UFO Motion Test FPS', sub: 'Đo FPS, Hz và độ nhòe chuyển động', icon: 'i-ufo', color: '#a855f7', weight: 25,
+    ufo:    { name: 'UFO Motion Test FPS', sub: 'Đo FPS, Hz và độ nhòe chuyển động', icon: 'i-ufo', color: '#a855f7', weight: 20,
               help: 'Nhìn theo 3 đĩa bay: toàn tần số, 1/2 và 1/4. Đĩa bay càng liền mạch, càng ít nhòe thì càng tốt.' },
     typing: { name: 'Typing Speed Test', sub: 'Tự động gõ chữ, hoặc bạn tự gõ để đo tốc độ', icon: 'i-key', color: '#34d399', weight: 10,
               help: 'Chữ được gõ tự động để đo độ mượt hiển thị. Muốn đo tốc độ tay của bạn, bấm “Tôi tự gõ” khi bài đã chạy.' },
-    scroll: { name: 'Scrolling Screen Test', sub: 'Kiểm tra độ mượt khi cuộn màn hình', icon: 'i-scroll', color: '#facc15', weight: 20,
+    scroll: { name: 'Scrolling Screen Test', sub: 'Kiểm tra độ mượt khi cuộn màn hình', icon: 'i-scroll', color: '#facc15', weight: 15,
               help: 'Trang tự cuộn lên xuống. Bạn cũng có thể vuốt hoặc lăn chuột để tự kiểm tra.' },
-    circle: { name: 'Circle Test FPS', sub: 'Kiểm tra FPS qua chuyển động hình tròn', icon: 'i-circle', color: '#ec4899', weight: 25,
-              help: 'Số hình tròn tăng dần từ 150 đến 3000 để thử sức chịu tải của thiết bị.' }
+    circle: { name: 'Circle Test FPS', sub: 'Kiểm tra FPS qua chuyển động hình tròn', icon: 'i-circle', color: '#ec4899', weight: 20,
+              help: 'Số hình tròn tăng dần từ 150 đến 3000 để thử sức chịu tải của thiết bị.' },
+    anim:   { name: 'Animation Test', sub: 'Hiệu ứng đóng, mở ứng dụng theo 3 kiểu', icon: 'i-anim', color: '#f97316', weight: 20,
+              help: 'Ba điện thoại mô phỏng tự đóng, mở ứng dụng: xoay theo chiều ngang, mở rộng song song và nghiêng theo vị trí app. Hãy quan sát độ mượt.' }
   };
 
   const $ = (id) => document.getElementById(id);
@@ -627,7 +629,180 @@
     }
   };
 
-  const MODULES = { pixel, ufo, typing, scroll, circle };
+  /* ================= Bài 6: Hiệu ứng đóng, mở ứng dụng ================= */
+  const APPS = [
+    ['Cài đặt', 'i-gear', '#6b7280'], ['Lịch', 'i-calendar', '#ef4444'], ['Ghi chú', 'i-note', '#f59e0b'], ['Nhạc', 'i-music', '#ec4899'],
+    ['Máy ảnh', 'i-camera', '#334155'], ['Trò chuyện', 'i-chat', '#22c55e'], ['Trò chơi', 'i-game', '#7c3aed'], ['Thư', 'i-mail', '#0ea5e9'],
+    ['Đồng hồ', 'i-clock', '#111827'], ['Mạng', 'i-globe', '#2563eb'], ['Đo FPS', 'i-gauge', '#0d9488'], ['Phần cứng', 'i-chip', '#b45309']
+  ];
+  const OPEN_ORDER = [8, 0, 11, 2, 5, 1, 10, 3, 4, 7, 9, 6];   // thứ tự mở, trải đều trái/phải, trên/dưới
+  const STYLES = [
+    { id: 'spin', name: 'Kiểu HyperOS', desc: 'Xoay theo chiều ngang', windows: 1 },
+    { id: 'parallel', name: 'Kiểu ColorOS', desc: 'Mở rộng song song', windows: 2 },
+    { id: 'tilt', name: 'Kiểu iOS', desc: 'Nghiêng theo vị trí app', windows: 1 }
+  ];
+  const CYCLE = 1600;   // ms cho một lần mở rồi đóng
+  const lerp = (a, b, p) => a + (b - a) * p;
+  const easeOut = (t) => 1 - Math.pow(1 - clamp(t, 0, 1), 3);
+
+  // độ mở của cửa sổ (0 = là icon, 1 = toàn màn hình) theo vị trí trong chu kỳ
+  function openAmount(u) {
+    if (u < 0.34) return easeOut(u / 0.34);
+    if (u < 0.5) return 1;
+    if (u < 0.84) return 1 - easeOut((u - 0.5) / 0.34);
+    return 0;
+  }
+
+  const anim = {
+    dprCap: 1,
+    el: $('anim'),
+    phones: null,
+    build() {
+      if (this.phones) return;
+      const app = ([, ic, color]) => `<span class="app" style="--c:${color}">${icon(ic)}</span>`;
+      const page = ([name, ic]) => `<div class="page"><b>${name}</b><div class="search"></div>` +
+        Array.from({ length: 7 }, (_, i) => `<div class="row"><i style="--c:${APPS[(i * 5 + 1) % APPS.length][2]}">${icon(ic)}</i><u style="width:${38 + (i * 17) % 34}%"></u></div>`).join('') + '</div>';
+      const win = () => `<div class="win">${APPS.map((a) => `<div class="view" hidden>${page(a)}<div class="face" style="--c:${a[2]}">${icon(a[1])}</div></div>`).join('')}</div>`;
+      this.el.innerHTML = '<h4>Animation đóng, mở ứng dụng</h4><div class="phones">' + STYLES.map((s) =>
+        `<div class="phone-col"><div class="phone"><div class="home"><div class="widgets"><span><b>12:00</b></span><span>${icon('i-calendar')}</span></div>` +
+        `<div class="grid">${APPS.map(app).join('')}</div><div class="dock">${[5, 7, 4, 3].map((i) => app(APPS[i])).join('')}</div></div>` +
+        Array.from({ length: s.windows }, win).join('') + `</div><b>${s.name}</b><small>${s.desc}</small></div>`).join('') + '</div>' +
+        '<small class="anim-note">Mô phỏng minh họa, không phải hiệu ứng chính thức của hãng.</small>';
+      this.phones = [...this.el.querySelectorAll('.phone')].map((el, i) => ({
+        el,
+        style: STYLES[i].id,
+        home: el.querySelector('.home'),
+        icons: [...el.querySelectorAll('.grid .app')],
+        wins: [...el.querySelectorAll('.win')].map((w) => ({
+          el: w, views: [...w.children], faces: [...w.querySelectorAll('.face')], pages: [...w.querySelectorAll('.page')], app: -1, open: false
+        })),
+        rects: [], w: 1, h: 1, blur: -1
+      }));
+    },
+    enter() {
+      this.build();
+      this.count = 0;
+      this.phones.forEach((ph) => {
+        ph.icons.forEach((i) => { i.style.visibility = ''; });
+        ph.home.style.filter = '';
+        ph.home.style.transform = '';
+        ph.blur = -1;
+        ph.wins.forEach((w) => { w.open = false; w.el.style.display = 'none'; });
+      });
+    },
+    leave() {},
+    resize() {
+      const box = this.el.getBoundingClientRect();
+      if (!box.width || !this.phones) return;
+      const gap = clamp(box.width * 0.015, 6, 40);
+      const pw0 = Math.floor((box.width - 16 - gap * 2) / 3);
+      const set = (pw, ph) => {
+        this.el.style.setProperty('--pw', `${pw}px`);
+        this.el.style.setProperty('--ph', `${ph}px`);
+        this.el.style.setProperty('--gap', `${gap}px`);
+      };
+      set(pw0, pw0 * 2);
+      // phần chữ chiếm bao nhiêu thì phần còn lại dành cho điện thoại
+      const extra = this.el.querySelector('.phones').offsetHeight - pw0 * 2;
+      const texts = [...this.el.children].filter((c) => !c.classList.contains('phones')).reduce((a, c) => a + c.offsetHeight, 0);
+      const maxH = Math.max(60, box.height - extra - texts - 32);
+      const pw = Math.max(40, Math.floor(Math.min(pw0, maxH / 1.9)));
+      set(pw, Math.floor(Math.min(maxH, pw * 2.2)));
+      this.phones.forEach((ph) => {
+        ph.w = ph.el.clientWidth;
+        ph.h = ph.el.clientHeight;
+        ph.rects = ph.icons.map((i) => ({ x: i.offsetLeft, y: i.offsetTop, w: i.offsetWidth, h: i.offsetHeight }));
+        ph.wins.forEach((w) => { w.app = -1; });
+      });
+    },
+    // đặt một cửa sổ ứng dụng tại độ mở p
+    place(ph, w, app, p) {
+      if (p <= 0.002) {
+        if (w.open) {
+          w.open = false;
+          w.el.style.display = 'none';
+        }
+        return;
+      }
+      if (!w.open) {
+        w.open = true;
+        w.el.style.display = 'block';
+        this.count++;
+      }
+      if (w.app !== app) {
+        w.views.forEach((v, i) => { v.hidden = i !== app; });
+        w.app = app;
+      }
+      const r = ph.rects[app];
+      const W = ph.w;
+      const H = ph.h;
+      const sx = lerp(r.w / W, 1, p);
+      const sy = lerp(r.h / H, 1, p);
+      const x = lerp(r.x + r.w / 2 - W / 2, 0, p);
+      const y = lerp(r.y + r.h / 2 - H / 2, 0, p);
+      const dx = clamp((r.x + r.w / 2 - W / 2) / (W / 2), -1, 1);
+      const dy = clamp((r.y + r.h / 2 - H / 2) / (H / 2), -1, 1);
+      let extra = '';
+      if (ph.style === 'spin') {
+        const side = dx < 0 ? -1 : 1;
+        extra = `perspective(${W * 4}px) rotateY(${side * 35 * (1 - p)}deg) rotate(${side * 80 * (1 - p)}deg) `;
+      } else if (ph.style === 'tilt') {
+        const k = Math.sin(Math.PI * p);   // méo nhiều nhất ở giữa đường
+        const tx = Math.sign(dx) * Math.sqrt(Math.abs(dx));
+        const ty = Math.sign(dy) * Math.sqrt(Math.abs(dy));
+        extra = `perspective(${H * 0.9}px) rotateX(${-ty * 48 * k}deg) rotateY(${tx * 32 * k}deg) rotate(${-tx * ty * 8 * k}deg) `;
+      }
+      w.el.style.transform = `translate(${x}px, ${y}px) ${extra}scale(${sx}, ${sy})`;
+      const radius = lerp(r.w * 0.26, W * 0.12, p);
+      w.el.style.borderRadius = `${radius / sx}px / ${radius / sy}px`;
+      w.el.style.opacity = Math.min(1, p * 12);
+      const face = w.faces[app];
+      const faceAlpha = clamp(1 - (p - 0.2) / 0.4, 0, 1);
+      face.style.opacity = faceAlpha;
+      w.pages[app].style.opacity = 1 - faceAlpha;
+      const glyph = face.firstElementChild;
+      const size = Math.min(W * sx, H * sy) * 0.6 / r.w;
+      glyph.style.width = glyph.style.height = `${r.w}px`;
+      glyph.style.transform = `translate(-50%, -50%) scale(${size / sx}, ${size / sy})`;
+    },
+    frame(dt, t) {
+      const n = OPEN_ORDER.length;
+      this.phones.forEach((ph) => {
+        if (!ph.rects.length) return;
+        let most = 0;
+        const hidden = new Set();
+        ph.wins.forEach((w, k) => {
+          // cửa sổ thứ hai lệch nửa chu kỳ: cái này đóng thì cái kia mở
+          const time = t - k * CYCLE / 2;
+          if (time < 0) return;
+          const turn = Math.floor(time / CYCLE);
+          const app = OPEN_ORDER[(turn * ph.wins.length + k) % n];
+          const p = openAmount((time % CYCLE) / CYCLE);
+          this.place(ph, w, app, p);
+          if (w.open) hidden.add(app);
+          most = Math.max(most, p);
+        });
+        ph.icons.forEach((el, i) => {
+          const v = hidden.has(i) ? 'hidden' : '';
+          if (el.style.visibility !== v) el.style.visibility = v;
+        });
+        const blur = Math.round(most * ph.w * 0.05 * 2) / 2;
+        if (blur !== ph.blur) {
+          ph.blur = blur;
+          ph.home.style.filter = blur ? `blur(${blur}px) brightness(${1 - most * 0.15})` : '';
+        }
+        ph.home.style.transform = `scale(${1 - most * 0.07})`;
+      });
+    },
+    result(stats) {
+      return {
+        score: stats ? fpsScore(stats) : null,
+        extra: [['Lượt mở ứng dụng', String(this.count)], ['Kiểu hiệu ứng', '3'], ['Khung hình giật', stats ? String(stats.jank) : '—']]
+      };
+    }
+  };
+
+  const MODULES = { pixel, ufo, typing, scroll, circle, anim };
 
   /* ================= Điều khiển chung ================= */
   let toastTimer = 0;
@@ -777,9 +952,10 @@
     $('cdNum').textContent = COUNTDOWN;
     $('countdown').hidden = false;
 
-    canvas.hidden = id === 'typing' || id === 'scroll';
+    canvas.hidden = id === 'typing' || id === 'scroll' || id === 'anim';
     $('typing').hidden = id !== 'typing';
     $('scroller').hidden = id !== 'scroll';
+    $('anim').hidden = id !== 'anim';
 
     setPaused(false);
     state.module.enter();
