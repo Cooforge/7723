@@ -144,31 +144,36 @@ function drawT(n, dt, fr) {
   tb.appendChild(f);
   for (let x = tb.childNodes.length - tmax; x > 0; x--) tb.removeChild(tb.firstChild);
 }
-// Animation Test: n cửa sổ ứng dụng mở/đóng song song – phóng từ icon ra thẻ giữa màn hình rồi thu về icon (n nhân đôi liên tục)
-const ab = $('ab'), aTpl = document.createElement('div');
-aTpl.innerHTML = '<div class="ah"></div>' + '<div class="ar"></div>'.repeat(6);
-let ac = [], aph = [], aix = [], atx = [], aty = [], aT = 0, aW = 0, aH = 0, aG = {};
+// Animation Test: 4 ứng dụng (Cài đặt, Ghi chú, Đồng hồ, Lịch) từ icon mở rộng thành cửa sổ rồi thu về icon, nối tiếp và chồng lên nhau như video ColorOS 16
+const ab = $('ab'), AP = [.16, .38, .60, .82];
+let aw = [], aW = 0, aH = 0, aG = {}, aT = 0;
 function drawA(n, dt, fr) {
   const W = cv.width, H = cv.height;
-  if (fr === 1 || aW !== W || aH !== H) {
-    if (fr === 1) { ab.textContent = ''; ac = []; aph = []; aix = []; atx = []; aty = []; aT = 0; }
+  if (fr === 1) {
+    aT = 0; aW = 0; aw = []; ab.textContent = '';
+    for (let i = 0; i < 4; i++) {
+      const e = document.createElement('div'); e.className = 'aw k' + i;
+      e.innerHTML = '<div class="ct"><div class="ah"></div>' + '<div class="ar"></div>'.repeat(6) + '</div><div class="ic"></div>';
+      ab.appendChild(e); aw.push({ e, ct: e.firstChild, ic: e.lastChild });
+    }
+  }
+  if (aW !== W || aH !== H) {
     aW = W; aH = H;
-    const cw = Math.max(140, Math.min(260, W * .32)), ch = Math.min(cw * 1.55, H * .7);
-    ab.style.setProperty('--cw', cw + 'px'); ab.style.setProperty('--ch', ch + 'px'); aG = { cw, ch };
+    let h2 = H * .66, w2 = h2 * .56; if (w2 > W * .7) { w2 = W * .7; h2 = w2 / .56; }
+    aG = { cw: w2, ch: h2, I: Math.max(40, Math.min(56, H * .12)) };
+    ab.parentNode.style.setProperty('--I', aG.I + 'px');
   }
   aT += dt / 1000;
-  while (ac.length < n) {
-    const e = aTpl.cloneNode(true); e.className = 'aw k' + (ac.length & 3); ab.appendChild(e); ac.push(e);
-    aph.push(((ac.length - 1) & 3) * .25 + rf() * .04); aix.push((ac.length - 1) & 3); atx.push((rf() - .5) * W * .5); aty.push((rf() - .5) * H * .25);
-  }
-  while (ac.length > n) { ab.removeChild(ac.pop()); aph.pop(); aix.pop(); atx.pop(); aty.pop(); }
-  const cw = aG.cw, ch = aG.ch, s0 = 48 / cw, iy = H - 38;
-  for (let i = 0; i < n; i++) {
-    const ph = (aT / 1.8 + aph[i]) % 1;                                              // 0-.3 mở, .3-.55 giữ, .55-1 đóng
-    const p = ph < .3 ? 1 - (1 - ph / .3) ** 3 : ph < .55 ? 1 : 1 - ((ph - .55) / .45) ** 3;
-    const s = s0 + (1 - s0) * p, x = W * (.125 + .25 * aix[i]), tx = W / 2 + atx[i], ty = H * .45 + aty[i];
-    const cx = x + (tx - x) * p, cy = iy + (ty - iy) * p;
-    ac[i].style.cssText = `transform:translate3d(${(cx - cw * s / 2).toFixed(1)}px,${(cy - ch * s / 2).toFixed(1)}px,0) scale(${s.toFixed(3)});opacity:${Math.min(1, p * 6).toFixed(2)};border-radius:${(20 / s).toFixed(1)}px`;
+  const cw = aG.cw, ch = aG.ch, I = aG.I;
+  for (let i = 0; i < 4; i++) {
+    const u = ((aT - i * .6) % 2.4 + 2.4) % 2.4, o = aw[i], s = o.e.style;   // mỗi cửa sổ sống 1,6s, lệch nhau 0,6s
+    if (u >= 1.6) { s.visibility = 'hidden'; continue; }
+    const f = u / 1.6, p = f < .3 ? 1 - (1 - f / .3) ** 3 : f < .55 ? 1 : 1 - ((f - .55) / .45) ** 3;   // mở / giữ / đóng
+    const w = I + (cw - I) * p, h = I + (ch - I) * p, x = W * AP[i], y = H * .58;
+    const cx = x + (W / 2 - x) * p, cy = y + (H * .5 - y) * p;
+    s.cssText = `left:${(cx - w / 2).toFixed(1)}px;top:${(cy - h / 2).toFixed(1)}px;width:${w.toFixed(1)}px;height:${h.toFixed(1)}px;border-radius:${(14 + 8 * p).toFixed(1)}px`;
+    o.ic.style.opacity = Math.max(0, Math.min(1, (.6 - p) / .3)).toFixed(2);   // icon mờ dần
+    o.ct.style.opacity = Math.max(0, Math.min(1, (p - .35) / .3)).toFixed(2);  // nội dung hiện dần
   }
 }
 // Scrolling Screen Test: feed ảnh 2 cột cuộn dọc liên tục (như video), tốc độ cuộn n (px/s) nhân đôi liên tục
