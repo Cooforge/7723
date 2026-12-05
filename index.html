@@ -1,42 +1,62 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>⚡ Kiểm tra thiết bị mạnh hay yếu</title>
-<meta name="description" content="Đo FPS, Hz, độ ổn định và chấm điểm hiệu năng thiết bị với 6 bài kiểm tra.">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pixel Screen Test – Kiểm tra thiết bị mạnh hay yếu</title>
+<meta name="description" content="Kiểm tra hiệu năng thiết bị bằng Pixel Screen Test trong 30 giây: FPS, ms, độ ổn định và điểm số.">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<main>
-  <header>
-    <h1>⚡ Thiết bị của bạn mạnh hay yếu?</h1>
-    <p>6 bài kiểm tra × 30 giây. Đo FPS, tần số quét, độ ổn định và tự chấm điểm.</p>
+<div class="bg"></div>
+<main class="wrap">
+  <header class="hero">
+    <div class="icons"><span>💻</span><span style="animation-delay:.3s">📱</span><span style="animation-delay:.6s">🖥️</span><span style="animation-delay:.9s">🎮</span><span style="animation-delay:1.2s">⚡</span></div>
+    <h1>Thiết bị của bạn mạnh hay yếu?</h1>
+    <p>Pixel Screen Test nhân đôi số điểm ảnh vẽ mỗi khung hình cho tới khi thiết bị của bạn đạt giới hạn, rồi tự tinh chỉnh để đo chính xác.</p>
   </header>
 
-  <section id="wrap" aria-label="Khu vực kiểm tra">
-    <canvas id="cv"></canvas>
-    <div id="bar"><i id="barI"></i></div>
-    <div id="hud"><b id="hName">Sẵn sàng</b><span id="hTime">30s</span><span id="hFps">-- FPS</span></div>
-    <div id="msg">
-      <div class="big">⚡</div>
-      <h2>Sẵn sàng đo hiệu năng</h2>
-      <p>Bấm “Test Auto toàn màn hình” hoặc chạm vào từng bài bên dưới.</p>
-      <p class="warn">⚠️ Bài 1 đổi màu toàn màn hình. Không dùng nếu bạn nhạy cảm với ánh sáng.</p>
+  <section id="stage" class="stage">
+    <div class="view">
+      <canvas id="cv"></canvas>
+      <div class="hud">
+        <div class="chip"><span>🚀</span><div><small>Tối đa</small><b id="sMax">0</b></div></div>
+        <div class="chip"><span>🧮</span><div><small>Trung bình</small><b id="sAvg">0</b></div></div>
+        <div class="chip"><span>🎯</span><div><small>Hiện tại</small><b id="sCur">0</b></div></div>
+        <div class="chip"><span>📊</span><div><small>FPS</small><b id="sFps">0</b></div></div>
+        <div class="chip"><span>⏱️</span><div><small>ms</small><b id="sMs">0</b></div></div>
+      </div>
+      <div class="tm" id="tm">0.0 / 30s</div>
+      <div class="bar"><i id="prog"></i></div>
+      <div class="idle" id="idle"><div>🎨</div><b>Sẵn sàng kiểm tra</b><small>1 bài kiểm tra × 30 giây · Pixel Screen Test</small></div>
     </div>
-    <div id="tb">
-      <button class="btn pri" id="bAuto">🚀 Test Auto toàn màn hình</button>
-      <button class="btn" id="bPause" disabled>⏸ Tạm dừng</button>
-      <button class="btn" id="bStop" disabled>⏹ Dừng tất cả</button>
-      <button class="btn" id="bRe">🔄 Làm lại</button>
-      <button class="btn" id="bExit" disabled>⛶ Thoát toàn màn hình</button>
+    <div class="ctrl">
+      <button id="bAuto" class="pri">⚡ Test Auto toàn màn hình</button>
+      <button id="bStart">▶️ Bắt đầu</button>
+      <button id="bPause" class="nr">⏸️ Tạm dừng</button>
+      <button id="bRe">🔄 Làm lại</button>
+      <button id="bStop" class="nr dan">⏹️ Dừng tất cả</button>
+      <button id="bExit" class="nf">🔲 Thoát toàn màn hình</button>
     </div>
   </section>
 
-  <section id="tests" class="grid" aria-label="6 bài kiểm tra"></section>
-  <section id="res" hidden></section>
-  <p id="toast" hidden></p>
+  <section id="result" class="result" hidden>
+    <h2>🏆 Kết quả cuối cùng</h2>
+    <p class="sub">1 bài kiểm tra × 30 giây</p>
+    <div class="top">
+      <div class="badge" id="grade">-</div>
+      <div><div class="lbl" id="label"></div><div>Tổng điểm <b class="sc" id="score">0</b></div></div>
+    </div>
+    <div class="grid" id="grid"></div>
+    <div class="act">
+      <button id="bDl" class="pri">🖼️ Tải xuống hình ảnh</button>
+      <button id="bSh">📤 Chia sẻ</button>
+      <button id="bRe2">🔄 Kiểm tra lại</button>
+    </div>
+  </section>
+  <footer>Pixel Screen Test · chạy hoàn toàn trên trình duyệt, không gửi dữ liệu đi đâu</footer>
 </main>
+<div class="toast" id="toast"></div>
 <script src="script.js"></script>
 </body>
 </html>
