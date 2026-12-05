@@ -65,3 +65,4 @@ footer{text-align:center;opacity:.5;font-size:.8rem;margin-top:20px}
 @media (max-width:520px){.ctrl button{padding:9px 10px;font-size:.84rem}.chip{flex-basis:70px;padding:4px 8px}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .tm{max-width:calc(100% - 20px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.uf .cn{display:none}
