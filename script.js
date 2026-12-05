@@ -16,8 +16,8 @@
               help: 'Trang tự cuộn lên xuống. Bạn cũng có thể vuốt hoặc lăn chuột để tự kiểm tra.' },
     circle: { name: 'Circle Test FPS', sub: 'Kiểm tra FPS qua chuyển động hình tròn', icon: 'i-circle', color: '#ec4899', weight: 20,
               help: 'Số hình tròn tăng dần từ 150 đến 3000 để thử sức chịu tải của thiết bị.' },
-    anim:   { name: 'Animation Test', sub: 'Hiệu ứng đóng, mở ứng dụng theo 3 kiểu', icon: 'i-anim', color: '#f97316', weight: 20,
-              help: 'Ba điện thoại mô phỏng tự đóng, mở ứng dụng: xoay theo chiều ngang, mở rộng song song và nghiêng theo vị trí app. Hãy quan sát độ mượt.' }
+    anim:   { name: 'Animation Test', sub: 'Đóng, mở ứng dụng kiểu mở rộng song song', icon: 'i-anim', color: '#f97316', weight: 20,
+              help: 'Điện thoại mô phỏng tự đóng, mở ứng dụng kiểu mở rộng song song: app này thu về icon thì app khác bung ra cùng lúc. Hãy quan sát độ mượt.' }
   };
 
   const $ = (id) => document.getElementById(id);
@@ -636,11 +636,6 @@
     ['Đồng hồ', 'i-clock', '#111827'], ['Mạng', 'i-globe', '#2563eb'], ['Đo FPS', 'i-gauge', '#0d9488'], ['Phần cứng', 'i-chip', '#b45309']
   ];
   const OPEN_ORDER = [8, 0, 11, 2, 5, 1, 10, 3, 4, 7, 9, 6];   // thứ tự mở, trải đều trái/phải, trên/dưới
-  const STYLES = [
-    { id: 'spin', name: 'Kiểu HyperOS', desc: 'Xoay theo chiều ngang', windows: 1 },
-    { id: 'parallel', name: 'Kiểu ColorOS', desc: 'Mở rộng song song', windows: 2 },
-    { id: 'tilt', name: 'Kiểu iOS', desc: 'Nghiêng theo vị trí app', windows: 1 }
-  ];
   const CYCLE = 1600;   // ms cho một lần mở rồi đóng
   const lerp = (a, b, p) => a + (b - a) * p;
   const easeOut = (t) => 1 - Math.pow(1 - clamp(t, 0, 1), 3);
@@ -656,64 +651,60 @@
   const anim = {
     dprCap: 1,
     el: $('anim'),
-    phones: null,
+    phone: null,
     build() {
-      if (this.phones) return;
+      if (this.phone) return;
       const app = ([, ic, color]) => `<span class="app" style="--c:${color}">${icon(ic)}</span>`;
       const page = ([name, ic]) => `<div class="page"><b>${name}</b><div class="search"></div>` +
         Array.from({ length: 7 }, (_, i) => `<div class="row"><i style="--c:${APPS[(i * 5 + 1) % APPS.length][2]}">${icon(ic)}</i><u style="width:${38 + (i * 17) % 34}%"></u></div>`).join('') + '</div>';
       const win = () => `<div class="win">${APPS.map((a) => `<div class="view" hidden>${page(a)}<div class="face" style="--c:${a[2]}">${icon(a[1])}</div></div>`).join('')}</div>`;
-      this.el.innerHTML = '<h4>Animation đóng, mở ứng dụng</h4><div class="phones">' + STYLES.map((s) =>
-        `<div class="phone-col"><div class="phone"><div class="home"><div class="widgets"><span><b>12:00</b></span><span>${icon('i-calendar')}</span></div>` +
+      this.el.innerHTML = '<h4>Animation đóng, mở ứng dụng</h4><div class="phone-col"><div class="phone">' +
+        `<div class="home"><div class="widgets"><span><b>12:00</b></span><span>${icon('i-calendar')}</span></div>` +
         `<div class="grid">${APPS.map(app).join('')}</div><div class="dock">${[5, 7, 4, 3].map((i) => app(APPS[i])).join('')}</div></div>` +
-        Array.from({ length: s.windows }, win).join('') + `</div><b>${s.name}</b><small>${s.desc}</small></div>`).join('') + '</div>' +
-        '<small class="anim-note">Mô phỏng minh họa, không phải hiệu ứng chính thức của hãng.</small>';
-      this.phones = [...this.el.querySelectorAll('.phone')].map((el, i) => ({
+        win() + win() + '</div><b>Mở rộng song song</b><small>Kiểu ColorOS · mô phỏng minh họa</small></div>';
+      const el = this.el.querySelector('.phone');
+      this.phone = {
         el,
-        style: STYLES[i].id,
         home: el.querySelector('.home'),
         icons: [...el.querySelectorAll('.grid .app')],
         wins: [...el.querySelectorAll('.win')].map((w) => ({
           el: w, views: [...w.children], faces: [...w.querySelectorAll('.face')], pages: [...w.querySelectorAll('.page')], app: -1, open: false
         })),
         rects: [], w: 1, h: 1, blur: -1
-      }));
+      };
     },
     enter() {
       this.build();
       this.count = 0;
-      this.phones.forEach((ph) => {
-        ph.icons.forEach((i) => { i.style.visibility = ''; });
-        ph.home.style.filter = '';
-        ph.home.style.transform = '';
-        ph.blur = -1;
-        ph.wins.forEach((w) => { w.open = false; w.el.style.display = 'none'; });
-      });
+      const ph = this.phone;
+      ph.icons.forEach((i) => { i.style.visibility = ''; });
+      ph.home.style.filter = '';
+      ph.home.style.transform = '';
+      ph.blur = -1;
+      ph.wins.forEach((w) => { w.open = false; w.el.style.display = 'none'; });
     },
     leave() {},
     resize() {
       const box = this.el.getBoundingClientRect();
-      if (!box.width || !this.phones) return;
-      const gap = clamp(box.width * 0.015, 6, 40);
-      const pw0 = Math.floor((box.width - 16 - gap * 2) / 3);
-      const set = (pw, ph) => {
-        this.el.style.setProperty('--pw', `${pw}px`);
-        this.el.style.setProperty('--ph', `${ph}px`);
-        this.el.style.setProperty('--gap', `${gap}px`);
+      if (!box.width || !this.phone) return;
+      const ph = this.phone;
+      const set = (w, h) => {
+        this.el.style.setProperty('--pw', `${w}px`);
+        this.el.style.setProperty('--ph', `${h}px`);
       };
-      set(pw0, pw0 * 2);
+      const maxW = Math.floor(box.width - 24);
+      set(maxW, maxW * 2);
       // phần chữ chiếm bao nhiêu thì phần còn lại dành cho điện thoại
-      const extra = this.el.querySelector('.phones').offsetHeight - pw0 * 2;
-      const texts = [...this.el.children].filter((c) => !c.classList.contains('phones')).reduce((a, c) => a + c.offsetHeight, 0);
-      const maxH = Math.max(60, box.height - extra - texts - 32);
-      const pw = Math.max(40, Math.floor(Math.min(pw0, maxH / 1.9)));
-      set(pw, Math.floor(Math.min(maxH, pw * 2.2)));
-      this.phones.forEach((ph) => {
-        ph.w = ph.el.clientWidth;
-        ph.h = ph.el.clientHeight;
-        ph.rects = ph.icons.map((i) => ({ x: i.offsetLeft, y: i.offsetTop, w: i.offsetWidth, h: i.offsetHeight }));
-        ph.wins.forEach((w) => { w.app = -1; });
-      });
+      const others = [...this.el.children].filter((c) => !c.classList.contains('phone-col'));
+      const labels = this.el.querySelector('.phone-col').offsetHeight - ph.el.offsetHeight;
+      const texts = others.reduce((a, c) => a + c.offsetHeight, 0);
+      const maxH = Math.max(80, box.height - labels - texts - 32);
+      const w = Math.max(40, Math.floor(Math.min(maxW, maxH / 2.05)));
+      set(w, Math.floor(Math.min(maxH, w * 2.17)));
+      ph.w = ph.el.clientWidth;
+      ph.h = ph.el.clientHeight;
+      ph.rects = ph.icons.map((i) => ({ x: i.offsetLeft, y: i.offsetTop, w: i.offsetWidth, h: i.offsetHeight }));
+      ph.wins.forEach((x) => { x.app = -1; });
     },
     // đặt một cửa sổ ứng dụng tại độ mở p
     place(ph, w, app, p) {
@@ -740,19 +731,7 @@
       const sy = lerp(r.h / H, 1, p);
       const x = lerp(r.x + r.w / 2 - W / 2, 0, p);
       const y = lerp(r.y + r.h / 2 - H / 2, 0, p);
-      const dx = clamp((r.x + r.w / 2 - W / 2) / (W / 2), -1, 1);
-      const dy = clamp((r.y + r.h / 2 - H / 2) / (H / 2), -1, 1);
-      let extra = '';
-      if (ph.style === 'spin') {
-        const side = dx < 0 ? -1 : 1;
-        extra = `perspective(${W * 4}px) rotateY(${side * 35 * (1 - p)}deg) rotate(${side * 80 * (1 - p)}deg) `;
-      } else if (ph.style === 'tilt') {
-        const k = Math.sin(Math.PI * p);   // méo nhiều nhất ở giữa đường
-        const tx = Math.sign(dx) * Math.sqrt(Math.abs(dx));
-        const ty = Math.sign(dy) * Math.sqrt(Math.abs(dy));
-        extra = `perspective(${H * 0.9}px) rotateX(${-ty * 48 * k}deg) rotateY(${tx * 32 * k}deg) rotate(${-tx * ty * 8 * k}deg) `;
-      }
-      w.el.style.transform = `translate(${x}px, ${y}px) ${extra}scale(${sx}, ${sy})`;
+      w.el.style.transform = `translate(${x}px, ${y}px) scale(${sx}, ${sy})`;
       const radius = lerp(r.w * 0.26, W * 0.12, p);
       w.el.style.borderRadius = `${radius / sx}px / ${radius / sy}px`;
       w.el.style.opacity = Math.min(1, p * 12);
@@ -766,38 +745,40 @@
       glyph.style.transform = `translate(-50%, -50%) scale(${size / sx}, ${size / sy})`;
     },
     frame(dt, t) {
-      const n = OPEN_ORDER.length;
-      this.phones.forEach((ph) => {
-        if (!ph.rects.length) return;
-        let most = 0;
-        const hidden = new Set();
-        ph.wins.forEach((w, k) => {
-          // cửa sổ thứ hai lệch nửa chu kỳ: cái này đóng thì cái kia mở
-          const time = t - k * CYCLE / 2;
-          if (time < 0) return;
-          const turn = Math.floor(time / CYCLE);
-          const app = OPEN_ORDER[(turn * ph.wins.length + k) % n];
-          const p = openAmount((time % CYCLE) / CYCLE);
-          this.place(ph, w, app, p);
-          if (w.open) hidden.add(app);
-          most = Math.max(most, p);
-        });
-        ph.icons.forEach((el, i) => {
-          const v = hidden.has(i) ? 'hidden' : '';
-          if (el.style.visibility !== v) el.style.visibility = v;
-        });
-        const blur = Math.round(most * ph.w * 0.05 * 2) / 2;
-        if (blur !== ph.blur) {
-          ph.blur = blur;
-          ph.home.style.filter = blur ? `blur(${blur}px) brightness(${1 - most * 0.15})` : '';
-        }
-        ph.home.style.transform = `scale(${1 - most * 0.07})`;
+      const ph = this.phone;
+      if (!ph.rects.length) return;
+      let most = 0;
+      const hidden = new Set();
+      ph.wins.forEach((w, k) => {
+        // cửa sổ thứ hai lệch nửa chu kỳ: cái này đóng thì cái kia mở
+        const time = t - k * CYCLE / 2;
+        if (time < 0) return;
+        const turn = Math.floor(time / CYCLE);
+        const app = OPEN_ORDER[(turn * 2 + k) % OPEN_ORDER.length];
+        const u = (time % CYCLE) / CYCLE;
+        const p = openAmount(u);
+        this.place(ph, w, app, p);
+        // app đang mở luôn nằm trên app đang đóng
+        const z = u < 0.5 ? '2' : '1';
+        if (w.el.style.zIndex !== z) w.el.style.zIndex = z;
+        if (w.open) hidden.add(app);
+        most = Math.max(most, p);
       });
+      ph.icons.forEach((el, i) => {
+        const v = hidden.has(i) ? 'hidden' : '';
+        if (el.style.visibility !== v) el.style.visibility = v;
+      });
+      const blur = Math.round(Math.min(most * ph.w * 0.05, 16) * 2) / 2;
+      if (blur !== ph.blur) {
+        ph.blur = blur;
+        ph.home.style.filter = blur ? `blur(${blur}px) brightness(${1 - most * 0.15})` : '';
+      }
+      ph.home.style.transform = `scale(${1 - most * 0.07})`;
     },
     result(stats) {
       return {
         score: stats ? fpsScore(stats) : null,
-        extra: [['Lượt mở ứng dụng', String(this.count)], ['Kiểu hiệu ứng', '3'], ['Khung hình giật', stats ? String(stats.jank) : '—']]
+        extra: [['Lượt mở ứng dụng', String(this.count)], ['Kiểu hiệu ứng', 'Mở rộng song song'], ['Khung hình giật', stats ? String(stats.jank) : '—']]
       };
     }
   };

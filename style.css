@@ -265,13 +265,11 @@ h2 > .ic { color: var(--cyan); }
 /* Hiệu ứng đóng, mở ứng dụng */
 .anim { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 8px; overflow: hidden; text-align: center; }
 .anim h4 { font-size: clamp(.9rem, 2.4vw, 1.5rem); }
-.phones { display: flex; justify-content: center; align-items: flex-start; gap: var(--gap, 8px); }
-.phone-col { width: var(--pw, 100px); display: flex; flex-direction: column; align-items: center; line-height: 1.25; }
+.phone-col { max-width: 100%; display: flex; flex-direction: column; align-items: center; line-height: 1.25; }
 .phone-col > b { margin-top: 8px; font-size: clamp(.72rem, 1.6vw, 1.2rem); }
 .phone-col > small { color: var(--muted); font-size: clamp(.66rem, 1.4vw, 1rem); }
-.anim-note { color: var(--muted); font-size: .72rem; }
 .phone {
-  position: relative; width: var(--pw, 100px); height: var(--ph, 200px); overflow: hidden; isolation: isolate;
+  position: relative; flex: none; width: var(--pw, 100px); height: var(--ph, 200px); overflow: hidden; isolation: isolate;
   border-radius: calc(var(--pw, 100px) * .13); box-shadow: 0 0 0 2px #46538a, 0 10px 30px rgba(0, 0, 0, .5);
   background: linear-gradient(165deg, #5b4b9a 0%, #9a86c8 45%, #f0a64a 80%, #d8481f 100%);
   font-size: calc(var(--pw, 100px) * .075); text-align: left;
@@ -296,7 +294,7 @@ h2 > .ic { color: var(--cyan); }
 .face { background: var(--c); color: #fff; }
 .face .ic { position: absolute; left: 50%; top: 50%; }
 .stage.compact .anim { gap: 3px; padding: 4px; }
-.stage.compact .anim h4, .stage.compact .anim-note { display: none; }
+.stage.compact .anim h4 { display: none; }
 .stage.compact .phone-col > b { margin-top: 3px; }
 
 /* Màn hình hẹp */
