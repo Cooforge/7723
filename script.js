@@ -49,7 +49,7 @@ function draw(n) {
     ctx.fillRect((p % w) * CELL, ((p / w) | 0) * CELL, CELL, CELL);
   }
 }
-const T = [{ name: 'Pixel Screen Test', icon: '🎨', w: 1 }, { name: 'Circle Test FPS', icon: '⚪', w: 4 }];
+const T = [{ name: 'Pixel Screen Test', icon: '🎨', w: 1 }, { name: 'Circle Test FPS', icon: '⚪', w: 4 }, { name: 'UFO Motion Test FPS', icon: '🛸', w: 3 }];
 const CC = ['#ff0000', '#0000ff', '#ffa500', '#ff00ff', '#4b0082', '#adff2f', '#00ff00', '#00bfff', '#7b68ee', '#ffffff', '#7fffd4', '#8b0000', '#ff4500', '#800080'];
 const rf = () => rnd() / 4294967296;
 let cx, cy, vx, vy, cr, cc, cap = 0;
@@ -79,7 +79,57 @@ function drawC(n, dt) {
     ctx.fillStyle = CC[cc[i]]; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.fill();
   }
 }
-const newState = () => ({ t: 0, last: 0, frames: 0, n: ti ? 100 : 500, grow: 2, sumN: 0, nf: 0, maxN: 0, wF: 0, wT: 0, fps: [], all: [], dts: [], refresh: 60 });
+// UFO Motion Test: 4 làn chạy ở 1/2/3/4 tốc độ cập nhật (như ảnh) + nhiều UFO phụ nhân đôi liên tục
+let uW = 0, uH = 0, uLH = 0, uGap = 0, uTop = [], uBG, uSp, uBo = 0, uT = 0, ux = [], ul = [], uk = [], hx = [0, 0, 0, 0];
+function initU(W, H) {
+  uW = W; uH = H; uGap = Math.max(4, Math.round(H * .025)); uLH = Math.floor((H - 5 * uGap) / 4);
+  uTop = [0, 1, 2, 3].map(l => uGap + l * (uLH + uGap));
+  uBG = document.createElement('canvas'); uBG.width = W; uBG.height = uLH;
+  const g = uBG.getContext('2d'), SC = ['#ffffff', '#9ec0ff', '#4f7dff', '#ffb36b', '#ff6b6b', '#fff2b0'];
+  g.fillStyle = '#060a2a'; g.fillRect(0, 0, W, uLH);
+  for (let i = 0, k = W * uLH / 110 | 0; i < k; i++) {
+    const x = rf() * W, y = rf() * uLH, r = .5 + rf() ** 3 * 3;
+    g.fillStyle = SC[rnd() % 6]; g.globalAlpha = .25; g.beginPath(); g.arc(x, y, r * 2.2, 0, 6.2832); g.fill();
+    g.globalAlpha = 1; g.beginPath(); g.arc(x, y, r, 0, 6.2832); g.fill();
+  }
+  const sz = Math.max(24, Math.min(70, Math.floor(uLH * .85)));
+  uSp = document.createElement('canvas'); uSp.width = sz; uSp.height = sz;
+  const p = uSp.getContext('2d'); p.scale(sz / 64, sz / 64);
+  p.fillStyle = 'rgba(120,220,255,.35)'; p.strokeStyle = '#f2e84a'; p.lineWidth = 3;
+  p.beginPath(); p.ellipse(32, 38, 17, 26, 0, Math.PI, 0); p.closePath(); p.fill(); p.stroke();
+  p.fillStyle = '#2f6bff'; p.fillRect(27, 28, 10, 14);
+  p.fillStyle = '#6fe03a'; p.beginPath(); p.arc(32, 22, 9, 0, 6.2832); p.fill();
+  p.fillStyle = '#000'; p.beginPath(); p.arc(28.5, 21, 2, 0, 6.2832); p.arc(35.5, 21, 2, 0, 6.2832); p.fill();
+  p.fillStyle = '#e02828'; p.strokeStyle = '#8a0f0f'; p.lineWidth = 2;
+  p.fillRect(18, 54, 6, 8); p.fillRect(40, 54, 6, 8);
+  p.beginPath(); p.ellipse(32, 46, 29, 10, 0, 0, 6.2832); p.fill(); p.stroke();
+  p.fillStyle = '#fff'; [14, 23, 32, 41, 50].forEach(x => { p.beginPath(); p.arc(x, 47, 2.2, 0, 6.2832); p.fill(); });
+}
+function drawU(n, dt, fr) {
+  const W = cv.width, H = cv.height;
+  if (uW !== W || uH !== H) initU(W, H);
+  if (fr === 1) { ux = []; ul = []; uk = []; hx = [0, 0, 0, 0]; uBo = 0; uT = 0; }
+  const s = dt / 1000, v = Math.max(300, W * .45), sw = uSp.width, sh = uSp.height, o = uBo | 0, dy = (uLH - sh) / 2;
+  uBo = (uBo + 90 * s) % W; uT += s;
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+  for (let l = 0; l < 4; l++) {
+    ctx.drawImage(uBG, o, 0, W - o, uLH, 0, uTop[l], W - o, uLH);
+    if (o) ctx.drawImage(uBG, 0, 0, o, uLH, W - o, uTop[l], o, uLH);
+  }
+  for (let i = 0, m = n - 4; i < m; i++) {
+    if (i >= ux.length) { ux.push(rf() * W); ul.push(rnd() % 4); uk.push(.4 + rf() * 1.6); }
+    let x = ux[i] + v * uk[i] * s; if (x > W) x = -sw; ux[i] = x;
+    ctx.drawImage(uSp, x, uTop[ul[i]] + dy);
+  }
+  const hp = (uT * v) % (W + sw) - sw;
+  ctx.font = '11px system-ui,sans-serif'; ctx.fillStyle = 'rgba(255,255,255,.85)';
+  for (let l = 0; l < 4; l++) {
+    if (fr % (l + 1) === 0) hx[l] = hp;           // làn l chỉ cập nhật vị trí mỗi (l+1) khung hình
+    ctx.drawImage(uSp, hx[l], uTop[l] + dy);
+    ctx.fillText(Math.round(st.refresh / (l + 1)) + ' FPS', 6, uTop[l] + 13);
+  }
+}
+const newState = () => ({ t: 0, last: 0, frames: 0, n: [500, 100, 50][ti], grow: 2, sumN: 0, nf: 0, maxN: 0, wF: 0, wT: 0, fps: [], all: [], dts: [], refresh: 60 });
 
 function adapt(fps) {
   const r = st.refresh;
@@ -107,7 +157,7 @@ function loop(ts) {
     st.dts.push(dt);
     if (st.frames === 30) st.refresh = Math.min(360, Math.max(30, 1000 / st.dts.slice().sort((a, b) => a - b)[15]));
   } else { st.sumN += st.n; st.nf++; st.maxN = Math.max(st.maxN, st.n); }
-  ti ? drawC(st.n, dt) : draw(st.n);
+  ti === 2 ? drawU(st.n, dt, st.frames) : ti ? drawC(st.n, dt) : draw(st.n);
   if (st.wT >= 250) {
     const fps = st.wF * 1000 / st.wT, ms = st.wT / st.wF; st.wF = 0; st.wT = 0;
     if (st.frames > 30) { st.all.push(fps); if (st.grow < 2) st.fps.push(fps); adapt(fps); }
@@ -183,7 +233,7 @@ function card() {
   x.font = F(48); x.fillText('Tổng điểm: ' + R.score, 540, 660);
   x.font = F(40);
   items.forEach(([i, l, v], k) => {
-    const y = 770 + k * 58;
+    const y = 740 + k * 54;
     x.textAlign = 'left'; x.fillText(i + ' ' + l, 110, y); x.textAlign = 'right'; x.fillText(v, 970, y);
   });
   x.textAlign = 'center'; x.globalAlpha = .6; x.font = F(30); x.fillText(location.host || 'Pixel Screen Test', 540, 1310);
