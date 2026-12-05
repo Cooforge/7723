@@ -49,7 +49,7 @@ function draw(n) {
     ctx.fillRect((p % w) * CELL, ((p / w) | 0) * CELL, CELL, CELL);
   }
 }
-const T = [{ name: 'Pixel Screen Test', icon: '🎨', w: 1 }, { name: 'Circle Test FPS', icon: '⚪', w: 4 }, { fixed: true, name: 'UFO Motion Test FPS', icon: '🛸', w: 3 }];
+const T = [{ name: 'Pixel Screen Test', icon: '🎨', w: 1 }, { name: 'Circle Test FPS', icon: '⚪', w: 4 }, { fixed: true, name: 'UFO Motion Test FPS', icon: '🛸', w: 3 }, { name: 'Typing Speed Test', icon: '⌨️', w: 1, k: 12, unit: ' WPM' }, { name: 'Animation Test', icon: '📱', w: 30, unit: ' cửa sổ' }, { name: 'Scrolling Screen Test', icon: '📜', w: 1, unit: ' px/s' }];
 const CC = ['#ff0000', '#0000ff', '#ffa500', '#ff00ff', '#4b0082', '#adff2f', '#00ff00', '#00bfff', '#7b68ee', '#ffffff', '#7fffd4', '#8b0000', '#ff4500', '#800080'];
 const rf = () => rnd() / 4294967296;
 let cx, cy, vx, vy, cr, cc, cap = 0;
@@ -129,7 +129,71 @@ function drawU(n, dt, fr) {
     ctx.fillText(Math.round(st.refresh / (l + 1)) + ' FPS · ' + (1000 * (l + 1) / st.refresh).toFixed(1) + ' ms', 6, uTop[l] + 13);
   }
 }
-const newState = () => ({ t: 0, last: 0, frames: 0, n: [500, 100, 4][ti], grow: 2, sumN: 0, nf: 0, maxN: 0, wF: 0, wT: 0, fps: [], all: [], dts: [], refresh: 60 });
+// Typing Speed Test: máy tự "gõ" n ký tự/giây, mỗi ký tự là một phần tử DOM (n nhân đôi liên tục). WPM = ký tự/giây × 12
+const tb = $('tb'), TXT = 'Thiết bị mạnh gõ chữ nhanh như chớp. The quick brown fox jumps over the lazy dog 0123456789. Pixel · Circle · UFO · Typing Speed Test — kiểm tra tốc độ đánh chữ tự động. ';
+let tp = 0, tacc = 0, tmax = 100, tW = 0, tH = 0;
+function drawT(n, dt, fr) {
+  if (fr === 1 || tW !== cv.width || tH !== cv.height) {
+    if (fr === 1) { tb.textContent = ''; tp = 0; tacc = 0; }
+    tW = cv.width; tH = cv.height;
+    const r = tb.getBoundingClientRect(); tmax = Math.max(100, ((r.width / 8.4 | 0) * (r.height / 20 | 0) * .9) | 0);
+  }
+  tacc += n * dt / 1000; const k = tacc | 0; tacc -= k;
+  const f = document.createDocumentFragment();
+  for (let i = 0; i < k; i++) { const e = document.createElement('i'); e.textContent = TXT[tp++ % TXT.length]; e.className = 'c' + (tp & 3); f.appendChild(e); }
+  tb.appendChild(f);
+  for (let x = tb.childNodes.length - tmax; x > 0; x--) tb.removeChild(tb.firstChild);
+}
+// Animation Test: n cửa sổ ứng dụng mở/đóng song song – phóng từ icon ra thẻ giữa màn hình rồi thu về icon (n nhân đôi liên tục)
+const ab = $('ab'), aTpl = document.createElement('div');
+aTpl.innerHTML = '<div class="ah"></div>' + '<div class="ar"></div>'.repeat(6);
+let ac = [], aph = [], aix = [], atx = [], aty = [], aT = 0, aW = 0, aH = 0, aG = {};
+function drawA(n, dt, fr) {
+  const W = cv.width, H = cv.height;
+  if (fr === 1 || aW !== W || aH !== H) {
+    if (fr === 1) { ab.textContent = ''; ac = []; aph = []; aix = []; atx = []; aty = []; aT = 0; }
+    aW = W; aH = H;
+    const cw = Math.max(140, Math.min(260, W * .32)), ch = Math.min(cw * 1.55, H * .7);
+    ab.style.setProperty('--cw', cw + 'px'); ab.style.setProperty('--ch', ch + 'px'); aG = { cw, ch };
+  }
+  aT += dt / 1000;
+  while (ac.length < n) {
+    const e = aTpl.cloneNode(true); e.className = 'aw k' + (ac.length & 3); ab.appendChild(e); ac.push(e);
+    aph.push(rf()); aix.push(rnd() & 3); atx.push((rf() - .5) * W * .5); aty.push((rf() - .5) * H * .25);
+  }
+  while (ac.length > n) { ab.removeChild(ac.pop()); aph.pop(); aix.pop(); atx.pop(); aty.pop(); }
+  const cw = aG.cw, ch = aG.ch, s0 = 48 / cw, iy = H - 38;
+  for (let i = 0; i < n; i++) {
+    const ph = (aT / 1.8 + aph[i]) % 1;                                              // 0-.3 mở, .3-.55 giữ, .55-1 đóng
+    const p = ph < .3 ? 1 - (1 - ph / .3) ** 3 : ph < .55 ? 1 : 1 - ((ph - .55) / .45) ** 3;
+    const s = s0 + (1 - s0) * p, x = W * (.125 + .25 * aix[i]), tx = W / 2 + atx[i], ty = H * .45 + aty[i];
+    const cx = x + (tx - x) * p, cy = iy + (ty - iy) * p;
+    ac[i].style.cssText = `transform:translate3d(${(cx - cw * s / 2).toFixed(1)}px,${(cy - ch * s / 2).toFixed(1)}px,0) scale(${s.toFixed(3)});opacity:${Math.min(1, p * 6).toFixed(2)};border-radius:${(20 / s).toFixed(1)}px`;
+  }
+}
+// Scrolling Screen Test: feed ảnh 2 cột cuộn dọc liên tục (như video), tốc độ cuộn n (px/s) nhân đôi liên tục
+const sf = $('sf'), sTpl = document.createElement('div');
+sTpl.className = 'fc'; sTpl.innerHTML = '<div class="th"></div><b></b><small></small>';
+const STT = ['Scrolling Glitching Color Bar Test', 'Scroll Test for HW Smoothness', 'How to Take a Scrolling Screenshot', 'Phone Screen Test Pattern', 'LCD Scroll Test Demo', 'Jelly Scrolling Checker', 'Memory Test – Moving Shapes', 'Auto Scroll Timer Tool'];
+const SSR = ['Shutterstock', 'GitHub', 'TikTok', 'Instagram', 'Motion Array', 'Facebook', 'XDA Developers', 'Digital Trends'];
+let sy = 0, sq = [], sb = [10, 10], sCW = 100;
+function drawS(n, dt, fr) {
+  const W = cv.width, H = cv.height;
+  if (fr === 1) { sf.textContent = ''; sq = []; sy = 0; sb = [10, 10]; }
+  sCW = (W - 30) / 2;
+  sy += n * dt / 1000;
+  while (Math.min(sb[0], sb[1]) < sy + H + 300) {          // sinh thêm thẻ khi cuộn tới
+    const c = sb[0] <= sb[1] ? 0 : 1, th = Math.round(sCW * (.5 + rf() * .9)), h = th + 58;
+    const e = sTpl.cloneNode(true), t = e.firstChild;
+    e.style.cssText = `left:${10 + c * (sCW + 10)}px;top:${sb[c]}px;width:${sCW}px;height:${h}px`;
+    t.className = 'th t' + (rnd() % 5); t.style.height = th + 'px';
+    e.children[1].textContent = STT[rnd() % 8]; e.children[2].textContent = SSR[rnd() % 8];
+    sf.appendChild(e); sq.push({ e, b: sb[c] + h }); sb[c] += h + 10;
+  }
+  while (sq.length && sq[0].b < sy - 300) sf.removeChild(sq.shift().e);   // thu hồi thẻ đã cuộn qua
+  sf.style.transform = `translate3d(0,${-sy.toFixed(1)}px,0)`;
+}
+const newState = () => ({ t: 0, last: 0, frames: 0, n: [500, 100, 4, 200, 6, 600][ti], grow: 2, sumN: 0, nf: 0, maxN: 0, wF: 0, wT: 0, fps: [], all: [], dts: [], refresh: 60 });
 
 function adapt(fps) {
   if (ti === 2) return;                       // UFO: cố định 4 UFO, không nhân đôi
@@ -141,9 +205,9 @@ function adapt(fps) {
   }
 }
 function hud(fps, ms) {
-  $('sMax').textContent = fmt(st.maxN || st.n);
-  $('sAvg').textContent = fmt(st.nf ? st.sumN / st.nf : st.n);
-  $('sCur').textContent = fmt(st.n);
+  $('sMax').textContent = fmt((ti === 3 ? 12 : 1) * (st.maxN || st.n));
+  $('sAvg').textContent = fmt((ti === 3 ? 12 : 1) * (st.nf ? st.sumN / st.nf : st.n));
+  $('sCur').textContent = fmt((ti === 3 ? 12 : 1) * st.n);
   $('sFps').textContent = fps.toFixed(0);
   $('sMs').textContent = ms.toFixed(1);
   $('prog').style.width = (ti * D + Math.min(st.t, D)) / (T.length * D) * 100 + '%';
@@ -158,7 +222,7 @@ function loop(ts) {
     st.dts.push(dt);
     if (st.frames === 30) st.refresh = Math.min(360, Math.max(30, 1000 / st.dts.slice().sort((a, b) => a - b)[15]));
   } else { st.sumN += st.n; st.nf++; st.maxN = Math.max(st.maxN, st.n); }
-  ti === 2 ? drawU(st.n, dt, st.frames) : ti ? drawC(st.n, dt) : draw(st.n);
+  ti === 5 ? drawS(st.n, dt, st.frames) : ti === 4 ? drawA(st.n, dt, st.frames) : ti === 3 ? drawT(st.n, dt, st.frames) : ti === 2 ? drawU(st.n, dt, st.frames) : ti ? drawC(st.n, dt) : draw(st.n);
   if (st.wT >= 250) {
     const fps = st.wF * 1000 / st.wT, ms = st.wT / st.wF; st.wF = 0; st.wT = 0;
     if (st.frames > 30) { st.all.push(fps); if (st.grow < 2) st.fps.push(fps); adapt(fps); }
@@ -170,7 +234,7 @@ function loop(ts) {
 
 function start(fs) {
   cancelAnimationFrame(raf);
-  lastFS = fs; stage.classList.remove('uf'); ti = 0; res = []; cap = 0; st = newState(); run = true; paused = false;
+  lastFS = fs; stage.classList.remove('uf', 'ty', 'an', 'sr'); ti = 0; res = []; cap = 0; st = newState(); run = true; paused = false;
   $('result').hidden = true; $('bPause').textContent = '⏸️ Tạm dừng';
   stage.classList.add('on');
   if (fs && !isFS()) enterFS();
@@ -184,7 +248,7 @@ function pause() {
 }
 function stop() {
   run = false; paused = false; cancelAnimationFrame(raf);
-  stage.classList.remove('on'); exitFS();
+  stage.classList.remove('on', 'uf', 'ty', 'an', 'sr'); exitFS();
   $('bPause').textContent = '⏸️ Tạm dừng'; $('prog').style.width = '0'; $('tm').textContent = '0.0 / 30s';
   ['sMax', 'sAvg', 'sCur', 'sFps', 'sMs'].forEach(i => $(i).textContent = '0');
   toast('⏹️ Đã dừng tất cả');
@@ -193,16 +257,16 @@ function calc(s, q) {
   const f = s.fps.length > 3 ? s.fps : s.all, n = Math.max(1, f.length), mean = f.reduce((a, b) => a + b, 0) / n || 0;
   const sd = Math.sqrt(f.reduce((a, b) => a + (b - mean) ** 2, 0) / n), avgN = s.sumN / Math.max(1, s.nf);
   const stab = mean ? Math.max(0, Math.min(100, 100 - sd / mean * 100)) : 0;
-  return { fixed: q.fixed, ms: s.t / s.frames, name: q.name, icon: q.icon, t: s.t / 1000, frames: s.frames, af: s.frames * 1000 / s.t, min: f.length ? Math.min(...f) : 0, max: f.length ? Math.max(...f) : 0, stab, avgN, maxN: s.maxN, score: Math.round(q.fixed ? 1000 * Math.min(1, s.frames * 1000 / s.t / s.refresh) * (.7 + .3 * stab / 100) : 100 * Math.log2(1 + avgN * q.w / 1000) * (.7 + .3 * stab / 100)) };
+  return { k: q.k || 1, unit: q.unit || '', fixed: q.fixed, ms: s.t / s.frames, name: q.name, icon: q.icon, t: s.t / 1000, frames: s.frames, af: s.frames * 1000 / s.t, min: f.length ? Math.min(...f) : 0, max: f.length ? Math.max(...f) : 0, stab, avgN, maxN: s.maxN, score: Math.round(q.fixed ? 1000 * Math.min(1, s.frames * 1000 / s.t / s.refresh) * (.7 + .3 * stab / 100) : 100 * Math.log2(1 + avgN * q.w / 1000) * (.7 + .3 * stab / 100)) };
 }
 function finish() {
   res.push(calc(st, T[ti]));
   if (ti < T.length - 1) {                     // chuyển sang bài tiếp theo, giữ nguyên toàn màn hình
-    ti++; cap = 0; st = newState(); stage.classList.toggle('uf', ti === 2); resize();
+    ti++; cap = 0; st = newState(); stage.classList.toggle('uf', ti === 2); stage.classList.toggle('ty', ti === 3); stage.classList.toggle('an', ti === 4); stage.classList.toggle('sr', ti === 5); resize();
     toast(`${T[ti].icon} Bài ${ti + 1}/${T.length}: ${T[ti].name}`);
     raf = requestAnimationFrame(loop); return;
   }
-  run = false; cancelAnimationFrame(raf); stage.classList.remove('on', 'uf'); exitFS(); report();
+  run = false; cancelAnimationFrame(raf); stage.classList.remove('on', 'uf', 'ty', 'an', 'sr'); exitFS(); report();
 }
 
 function report() {
@@ -211,7 +275,7 @@ function report() {
   R = { t: tt, af: fr / tt, min: Math.min(...res.map(r => r.min)), max: Math.max(...res.map(r => r.max)), ms: tt * 1000 / fr, stab: res.reduce((a, r) => a + r.stab, 0) / L, score: total, grade: g[1], label: g[2] };
   items = [['⏱️', 'Tổng thời gian', R.t.toFixed(1) + ' s'], ['📊', 'FPS trung bình', R.af.toFixed(1)], ['📉', 'FPS thấp nhất', R.min.toFixed(1)],
     ['📈', 'FPS cao nhất', R.max.toFixed(1)], ['🎞️', 'Khung hình TB', R.ms.toFixed(2) + ' ms'], ['🎯', 'Độ ổn định FPS', R.stab.toFixed(1) + '%'],
-    ...res.map(r => [r.icon, r.name, r.score + ' điểm', r.fixed ? `FPS ${r.af.toFixed(1)} · ${r.ms.toFixed(1)} ms` : `FPS ${r.af.toFixed(1)} · TB ${fmt(r.avgN)} · Tối đa ${fmt(r.maxN)}`]),
+    ...res.map(r => [r.icon, r.name, r.score + ' điểm', r.fixed ? `FPS ${r.af.toFixed(1)} · ${r.ms.toFixed(1)} ms` : `FPS ${r.af.toFixed(1)} · TB ${fmt(r.avgN * r.k)}${r.unit} · Tối đa ${fmt(r.maxN * r.k)}${r.unit}`]),
     ['🏅', 'Tổng điểm', total + ' điểm']];
   $('grid').innerHTML = items.map(([i, l, v, d], k) => `<div class="card" style="--i:${k}"><span>${i}</span><small>${l}</small><b>${v}</b>${d ? `<small>${d}</small>` : ''}</div>`).join('');
   $('grade').textContent = R.grade; $('label').textContent = 'Xếp loại: ' + R.label;
@@ -232,9 +296,9 @@ function card() {
   x.font = '900 ' + F(300); x.fillText(R.grade, 540, 470);
   x.font = 'bold ' + F(56); x.fillText(R.label, 540, 570);
   x.font = F(48); x.fillText('Tổng điểm: ' + R.score, 540, 660);
-  x.font = F(40);
+  x.font = F(34);
   items.forEach(([i, l, v], k) => {
-    const y = 740 + k * 54;
+    const y = 712 + k * 42;
     x.textAlign = 'left'; x.fillText(i + ' ' + l, 110, y); x.textAlign = 'right'; x.fillText(v, 970, y);
   });
   x.textAlign = 'center'; x.globalAlpha = .6; x.font = F(30); x.fillText(location.host || 'Pixel Screen Test', 540, 1310);

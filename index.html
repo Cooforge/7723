@@ -13,12 +13,15 @@
   <header class="hero">
     <div class="icons"><span>💻</span><span style="animation-delay:.3s">📱</span><span style="animation-delay:.6s">🖥️</span><span style="animation-delay:.9s">🎮</span><span style="animation-delay:1.2s">⚡</span></div>
     <h1>Thiết bị của bạn mạnh hay yếu?</h1>
-    <p>3 bài kiểm tra liên tiếp: Pixel Screen Test, Circle Test FPS và UFO Motion Test FPS. Số pixel và hình tròn tự động nhân đôi cho tới khi thiết bị đạt giới hạn; UFO Motion Test giữ 4 UFO cố định để đo độ mượt qua FPS và ms.</p>
+    <p>6 bài kiểm tra liên tiếp: Pixel Screen Test, Circle Test FPS, UFO Motion Test FPS, Typing Speed Test, Animation Test và Scrolling Screen Test. Số pixel, hình tròn, ký tự gõ, cửa sổ ứng dụng và tốc độ cuộn tự động nhân đôi cho tới khi thiết bị đạt giới hạn; UFO Motion Test giữ 4 UFO cố định để đo độ mượt qua FPS và ms.</p>
   </header>
 
   <section id="stage" class="stage">
     <div class="view">
       <canvas id="cv"></canvas>
+      <div class="typ"><div class="tb" id="tb"></div></div>
+      <div class="anim"><div class="ab" id="ab"></div><div class="dock"><u></u><u></u><u></u><u></u></div></div>
+      <div class="scr"><div class="sf" id="sf"></div></div>
       <div class="hud">
         <div class="chip cn"><span>🚀</span><div><small>Tối đa</small><b id="sMax">0</b></div></div>
         <div class="chip cn"><span>🧮</span><div><small>Trung bình</small><b id="sAvg">0</b></div></div>
@@ -28,7 +31,7 @@
       </div>
       <div class="tm" id="tm">0.0 / 30s</div>
       <div class="bar"><i id="prog"></i></div>
-      <div class="idle" id="idle"><div>🎨</div><b>Sẵn sàng kiểm tra</b><small>3 bài kiểm tra × 30 giây · Pixel · Circle · UFO Motion</small></div>
+      <div class="idle" id="idle"><div>🎨</div><b>Sẵn sàng kiểm tra</b><small>6 bài kiểm tra × 30 giây · Pixel · Circle · UFO · Typing · Animation · Scrolling</small></div>
     </div>
     <div class="ctrl">
       <button id="bAuto" class="pri">⚡ Test Auto toàn màn hình</button>
@@ -42,7 +45,7 @@
 
   <section id="result" class="result" hidden>
     <h2>🏆 Kết quả cuối cùng</h2>
-    <p class="sub">3 bài kiểm tra × 30 giây · tổng 90 giây</p>
+    <p class="sub">6 bài kiểm tra × 30 giây · tổng 180 giây</p>
     <div class="top">
       <div class="badge" id="grade">-</div>
       <div><div class="lbl" id="label"></div><div>Tổng điểm <b class="sc" id="score">0</b></div></div>
