@@ -478,9 +478,9 @@
     x.textAlign = 'center';
     x.fillStyle = '#fff';
     x.font = font(700, 44);
-    x.fillText('Kiểm tra thiết bị của bạn mạnh hay yếu', 540, 120, 960);
+    x.fillText('Pixel Screen Test Web (PSTW)', 540, 120, 960);
     x.font = font(400, 34);
-    x.fillText('Pixel Screen Test × 60 giây', 540, 180);
+    x.fillText('Test máy mạnh yếu × 60 giây', 540, 180);
     x.fillRect(90, 230, 900, 300);
     x.fillStyle = '#000';
     x.font = font(600, 36);
@@ -520,7 +520,7 @@
 
   async function share() {
     if (!result) return;
-    const text = `Pixel Screen Test: ${intFmt.format(result.score)} điểm (${result.rank})\n` +
+    const text = `Pixel Screen Test Web (PSTW): ${intFmt.format(result.score)} điểm (${result.rank})\n` +
       result.rows.map(([, label, value]) => `${label}: ${value}`).join('\n');
     try {
       if (navigator.share) {
