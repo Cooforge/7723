@@ -199,3 +199,5 @@ h1 { font-size: clamp(1.15rem, 2.4vw + .6rem, 2.1rem); line-height: 1.25; }
   .ladder li { padding: 8px 10px; }
   .ladder .lvStars .ico { width: 17px; height: 17px; }
 }
+
+#rNote { white-space: pre-line; }

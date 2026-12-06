@@ -4,7 +4,10 @@
   // ===== Cấu hình =====
   const DURATION = 60000;      // tổng thời gian đo (ms)
   const WARMUP = 10000;        // thời gian tăng tải, không tính vào FPS và điểm
-  const PREPARE = 1200;        // chờ ổn định và đo tần số quét trước khi bắt đầu
+  const READY_FPS = 58;        // coi là đạt 60 FPS (chừa sai số nhỏ của vsync, ví dụ 59,94 Hz)
+  const READY_WINDOW = 500;    // đo FPS theo từng đoạn 0,5 giây
+  const READY_HOLD = 2;        // cần 2 đoạn liên tiếp đạt 60 FPS (ổn định khoảng 1 giây)
+  const READY_MAX = 10000;     // chờ tối đa 10 giây, quá hạn thì dùng mức FPS cao nhất máy đạt được
   const STEP = 300;            // chu kỳ điều chỉnh số pixel (ms)
   const BUCKET = 500;          // chu kỳ lấy mẫu FPS (ms)
   const CELL = 6;              // cạnh mỗi "pixel" (điểm ảnh vật lý), giống nhau trên mọi máy
@@ -197,6 +200,7 @@
       elapsed: 0,
       prepTime: 0,
       prepFrames: [],
+      readyTime: 0, readyFrames: 0, readyOk: 0, bestFps: 0, reached: true,
       targetMs: 1000 / 60,
       goal: 0,               // số pixel bộ điều khiển muốn đạt
       drawn: 0,              // số pixel thực sự vẽ (đổi mượt theo goal)
@@ -238,6 +242,7 @@
     if (Math.abs(fps - S.shownFps) >= 0.7) S.shownFps = Math.round(fps);
     setText('vFps', intFmt.format(S.shownFps));
     setText('vMs', decFmt.format(S.emaMs));
+    if (S.mode === 'preparing') setText('overlayText', waitText());
   }
 
   function showOverlay(icon, title, text, { warn = false, showButton = false } = {}) {
@@ -247,6 +252,16 @@
     $('overlayText').textContent = text;
     $('overlayWarn').style.display = warn ? '' : 'none';
     $('btnShow').hidden = !showButton;
+  }
+
+  function waitText() {
+    if (!S.shownFps) return 'Đang đo FPS…';
+    const left = Math.ceil((READY_MAX - S.prepTime) / 1000);
+    return `Hiện tại ${S.shownFps} FPS • Đạt 60 FPS ổn định là bắt đầu đo` + (S.prepTime > 5000 ? ` • chờ tối đa ${Math.max(0, left)} giây` : '');
+  }
+
+  function showWaiting() {
+    showOverlay('i-gauge', 'Đang chờ đạt 60 FPS…', waitText());
   }
 
   function updateButtons() {
@@ -271,7 +286,7 @@
     S.mode = 'preparing';
     resetReadouts();
     renderer.draw(0);
-    showOverlay('i-timer', 'Đang chuẩn bị…', 'Giữ nguyên màn hình trong giây lát');
+    showWaiting();
     updateButtons();
     keepAwake(true);
     rafId = requestAnimationFrame(frame);
@@ -288,7 +303,7 @@
     resetReadouts();
     renderer.draw(0);
     if (broken) showOverlay('i-warn', 'Mất kết nối GPU', 'Hãy tải lại trang để kiểm tra tiếp');
-    else showOverlay('i-bolt', 'Sẵn sàng kiểm tra', 'Nhấn “Test Auto toàn màn hình” để bắt đầu (60 giây)', { warn: true });
+    else showOverlay('i-bolt', 'Sẵn sàng kiểm tra', 'Nhấn “Test Auto toàn màn hình”. Trang chờ máy đạt 60 FPS ổn định rồi mới bắt đầu đo 60 giây', { warn: true });
     updateButtons();
     keepAwake(false);
   }
@@ -315,7 +330,10 @@
     S.last = null;
     S.winTime = S.winFrames = 0;
     if (S.mode === 'running') $('overlay').hidden = true;
-    else showOverlay('i-timer', 'Đang chuẩn bị…', 'Giữ nguyên màn hình trong giây lát');
+    else {
+      S.readyTime = S.readyFrames = S.readyOk = 0;
+      showWaiting();
+    }
     updateButtons();
     keepAwake(true);
     rafId = requestAnimationFrame(frame);
@@ -349,15 +367,35 @@
     renderHud();
   }
 
+  // Chờ máy đạt 60 FPS ổn định (chưa vẽ pixel nào) rồi mới bắt đầu bài test
   function prepare(dt) {
     S.prepTime += dt;
     S.prepFrames.push(dt);
+    if (S.prepFrames.length > 240) S.prepFrames.shift();
+    S.readyTime += dt;
+    S.readyFrames++;
     renderer.draw(0);
-    if (S.prepTime < PREPARE) return;
-    const sorted = S.prepFrames.slice().sort((a, b) => a - b);
-    const typical = sorted[Math.floor(sorted.length * 0.25)];
-    // Mục tiêu tối đa 60 FPS; thấp hơn nếu màn hình hoặc chế độ tiết kiệm pin giới hạn
-    S.targetMs = Math.min(1000 / 30, Math.max(1000 / 60, typical));
+
+    if (S.readyTime >= READY_WINDOW) {
+      const fps = S.readyFrames * 1000 / S.readyTime;
+      S.readyTime = S.readyFrames = 0;
+      S.bestFps = Math.max(S.bestFps, fps);
+      S.readyOk = fps >= READY_FPS ? S.readyOk + 1 : 0;
+    }
+    if (S.readyOk >= READY_HOLD) beginTest(true);
+    else if (S.prepTime >= READY_MAX) beginTest(false);
+  }
+
+  function beginTest(reached) {
+    S.reached = reached;
+    if (reached) {
+      S.targetMs = 1000 / 60;
+    } else {
+      // Không lên được 60 FPS (tiết kiệm pin, màn hình 30 Hz…): lấy mức hiện có làm chuẩn
+      const recent = S.prepFrames.slice(-60).sort((a, b) => a - b);
+      const typical = recent[Math.floor(recent.length / 2)];
+      S.targetMs = Math.min(1000 / 20, Math.max(1000 / 60, typical));
+    }
     S.mode = 'running';
     $('overlay').hidden = true;
     updateButtons();
@@ -452,6 +490,7 @@
     result = {
       score, rank, stars, level,
       note: `Chế độ vẽ: ${renderer.name} • FPS và điểm tính từ giây 10 đến giây 60`,
+      warn: S.reached ? '' : `Máy chưa đạt 60 FPS ổn định khi chờ (cao nhất ${decFmt.format(S.bestFps)} FPS) nên dùng mức này làm chuẩn.`,
       rows: [
         ['rTime', 'Tổng thời gian', decFmt.format(S.elapsed / 1000) + ' giây'],
         ['rFpsAvg', 'FPS trung bình', decFmt.format(fpsAvg)],
@@ -469,7 +508,7 @@
     $('rStars').innerHTML = starsHtml(stars);
     renderLadder('rLadder', level);
     for (const [id, , value] of result.rows) $(id).textContent = value;
-    $('rNote').textContent = result.note;
+    $('rNote').textContent = result.note + (result.warn ? '\n' + result.warn : '');
     buildImage(result);
 
     showOverlay('i-trophy', 'Hoàn thành!', `Tổng điểm: ${intFmt.format(score)} – ${rank}`, { showButton: true });
@@ -584,7 +623,8 @@
     x.textAlign = 'center';
     x.fillStyle = '#fff';
     x.font = font(400, 26);
-    x.fillText(data.note, 540, 1775, 960);
+    x.fillText(data.note, 540, data.warn ? 1762 : 1775, 960);
+    if (data.warn) x.fillText(data.warn, 540, 1796, 960);
     c.toBlob((blob) => { resultImage = blob; }, 'image/png');
   }
 
