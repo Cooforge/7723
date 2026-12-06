@@ -11,6 +11,15 @@
   const CHUNK = 1 << 20;       // số điểm tối đa trong một lệnh vẽ
   const COLORS = ['#000000', '#ffffff', '#ff0000', '#00ff00', '#0000ff', '#ffff00', '#ff00ff', '#00ffff', '#c0c0c0'];
 
+  // Thang xếp hạng 5 sao (điểm tối thiểu của mỗi mức)
+  const RANKS = [
+    { min: 0, name: 'Yếu', stars: 1 },
+    { min: 100, name: 'Trung bình', stars: 2 },
+    { min: 400, name: 'Khá', stars: 3 },
+    { min: 1200, name: 'Mạnh', stars: 4 },
+    { min: 3000, name: 'Rất mạnh', stars: 5 }
+  ];
+
   const $ = (id) => document.getElementById(id);
   const arena = document.querySelector('.arena');
   const stage = $('stage');
@@ -153,6 +162,25 @@
     let step = Math.max(1, Math.min(7919, Math.floor(4294967295 / total)));
     while (gcd(step, total) !== 1) step--;
     renderer.resize({ cols, total, step });
+  }
+
+  // ===== Thang xếp hạng =====
+  const starsHtml = (n) => Array.from({ length: 5 }, (_, i) =>
+    `<svg class="ico${i < n ? ' on' : ''}"><use href="#i-star"/></svg>`).join('');
+
+  function rangeText(i) {
+    const f = (n) => intFmt.format(n);
+    if (i === 0) return `Dưới ${f(RANKS[1].min)} điểm`;
+    if (i === RANKS.length - 1) return `Từ ${f(RANKS[i].min)} điểm trở lên`;
+    return `${f(RANKS[i].min)} – ${f(RANKS[i + 1].min - 1)} điểm`;
+  }
+
+  function renderLadder(id, active) {
+    $(id).innerHTML = RANKS.map((r, i) =>
+      `<li${i === active ? ' class="on" aria-current="true"' : ''}>` +
+      `<span class="lvStars" aria-label="${r.stars} sao">${starsHtml(r.stars)}</span>` +
+      `<b>${r.name}</b>${i === active ? '<em class="lvTag">Của bạn</em>' : ''}` +
+      `<small>${rangeText(i)}</small></li>`).join('');
   }
 
   // ===== Trạng thái =====
@@ -417,11 +445,12 @@
     const perSecond = S.mPixels * 1000 / S.mTime;
     const score = Math.round(perSecond / 1e6 * 10 * stability / 100);
 
-    const ranks = [[3000, 'Rất mạnh', 5], [1200, 'Mạnh', 4], [400, 'Khá', 3], [100, 'Trung bình', 2], [0, 'Yếu', 1]];
-    const [, rank, stars] = ranks.find(([min]) => score >= min);
+    let level = 0;
+    RANKS.forEach((r, i) => { if (score >= r.min) level = i; });
+    const { name: rank, stars } = RANKS[level];
 
     result = {
-      score, rank, stars,
+      score, rank, stars, level,
       note: `Chế độ vẽ: ${renderer.name} • FPS và điểm tính từ giây 10 đến giây 60`,
       rows: [
         ['rTime', 'Tổng thời gian', decFmt.format(S.elapsed / 1000) + ' giây'],
@@ -437,8 +466,8 @@
 
     $('rScore').textContent = intFmt.format(score);
     $('rRank').textContent = 'Thiết bị: ' + rank;
-    $('rStars').innerHTML = Array.from({ length: 5 }, (_, i) =>
-      `<svg class="ico${i < stars ? ' on' : ''}"><use href="#i-star"/></svg>`).join('');
+    $('rStars').innerHTML = starsHtml(stars);
+    renderLadder('rLadder', level);
     for (const [id, , value] of result.rows) $(id).textContent = value;
     $('rNote').textContent = result.note;
     buildImage(result);
@@ -464,31 +493,52 @@
     if (!arena.classList.contains('fs')) document.body.classList.remove('noscroll');
   }
 
+  // Vẽ hàng 5 sao: sao đạt được tô đặc, còn lại chỉ viền
+  function drawStars(x, cx, cy, r, gap, filled, color, leftAligned = false) {
+    const left = leftAligned ? cx - r : cx - gap * 2;
+    for (let i = 0; i < 5; i++) {
+      const px = left + (leftAligned ? r + i * gap : i * gap);
+      x.beginPath();
+      for (let k = 0; k < 10; k++) {
+        const rad = k % 2 ? r * 0.45 : r;
+        const ang = -Math.PI / 2 + k * Math.PI / 5;
+        x[k ? 'lineTo' : 'moveTo'](px + rad * Math.cos(ang), cy + rad * Math.sin(ang));
+      }
+      x.closePath();
+      x.lineJoin = 'round';
+      x.lineWidth = 3;
+      x.strokeStyle = color;
+      x.stroke();
+      if (i < filled) { x.fillStyle = color; x.fill(); }
+    }
+  }
+
   function buildImage(data) {
     const c = document.createElement('canvas');
     c.width = 1080;
-    c.height = 1350;
+    c.height = 1850;
     const x = c.getContext('2d');
     const font = (weight, size) => `${weight} ${size}px system-ui, Arial, sans-serif`;
     x.fillStyle = '#000';
     x.fillRect(0, 0, c.width, c.height);
     x.strokeStyle = '#fff';
     x.lineWidth = 6;
-    x.strokeRect(30, 30, 1020, 1290);
+    x.strokeRect(30, 30, 1020, 1790);
     x.textAlign = 'center';
     x.fillStyle = '#fff';
     x.font = font(700, 44);
     x.fillText('Pixel Screen Test Web (PSTW)', 540, 120, 960);
     x.font = font(400, 34);
     x.fillText('Test máy mạnh yếu × 60 giây', 540, 180);
-    x.fillRect(90, 230, 900, 300);
+    x.fillRect(90, 230, 900, 330);
     x.fillStyle = '#000';
     x.font = font(600, 36);
-    x.fillText('Tổng điểm', 540, 295);
-    x.font = font(800, 140);
-    x.fillText(intFmt.format(data.score), 540, 430, 860);
-    x.font = font(700, 40);
-    x.fillText(`${data.rank}  ${'★'.repeat(data.stars)}${'☆'.repeat(5 - data.stars)}`, 540, 500);
+    x.fillText('Tổng điểm', 540, 285);
+    x.font = font(800, 130);
+    x.fillText(intFmt.format(data.score), 540, 400, 860);
+    x.font = font(800, 54);
+    x.fillText('Thiết bị: ' + data.rank, 540, 468, 860);
+    drawStars(x, 540, 515, 20, 54, data.stars, '#000');
     x.fillStyle = '#fff';
     data.rows.forEach(([, label, value], i) => {
       const y = 625 + i * 78;
@@ -500,9 +550,41 @@
       x.fillText(value, 980, y);
       x.fillRect(90, y + 26, 900, 1);
     });
+    // Thang xếp hạng 5 sao
     x.textAlign = 'center';
+    x.fillStyle = '#fff';
+    x.font = font(700, 38);
+    x.fillText('Thang xếp hạng 5 sao', 540, 1280);
+    RANKS.forEach((r, i) => {
+      const top = 1315 + i * 84;
+      const on = i === data.level;
+      x.fillStyle = on ? '#fff' : '#000';
+      x.fillRect(90, top, 900, 76);
+      if (!on) {
+        x.strokeStyle = '#444';
+        x.lineWidth = 2;
+        x.strokeRect(91, top + 1, 898, 74);
+      }
+      const ink = on ? '#000' : '#fff';
+      drawStars(x, 140, top + 38, 16, 42, r.stars, ink, true);
+      x.fillStyle = ink;
+      x.textAlign = 'left';
+      x.font = font(700, 36);
+      x.fillText(r.name, 340, top + 49, 220);
+      if (on) {
+        const nameW = Math.min(220, x.measureText(r.name).width);
+        x.font = font(700, 24);
+        x.fillText('◄ Của bạn', 340 + nameW + 14, top + 48, 150);
+      }
+      x.textAlign = 'right';
+      x.font = font(400, 25);
+      x.fillStyle = on ? '#000' : '#aaa';
+      x.fillText(rangeText(i), 965, top + 48, 240);
+    });
+    x.textAlign = 'center';
+    x.fillStyle = '#fff';
     x.font = font(400, 26);
-    x.fillText(data.note, 540, 1278, 960);
+    x.fillText(data.note, 540, 1775, 960);
     c.toBlob((blob) => { resultImage = blob; }, 'image/png');
   }
 
@@ -554,7 +636,8 @@
     if (!request || fullscreenElement()) return;
     try {
       const p = request.call(arena);
-      if (p && p.catch) p.catch(() => {});
+      // Nếu người dùng đã thoát trong lúc trình duyệt còn đang xin toàn màn hình thì thoát lại
+      if (p && p.then) p.then(() => { if (!arena.classList.contains('fs') && fullscreenElement()) exitFullscreen(); }, () => {});
     } catch (err) { /* giữ chế độ phủ kín trang */ }
   }
 
@@ -617,6 +700,7 @@
   if (window.ResizeObserver) new ResizeObserver(resizeCanvas).observe(stage);
   window.addEventListener('resize', resizeCanvas);
 
+  renderLadder('guideLadder', -1);
   canvas.width = canvas.height = 0;
   resizeCanvas();
   reset();

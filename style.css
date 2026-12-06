@@ -127,10 +127,11 @@ h1 { font-size: clamp(1.15rem, 2.4vw + .6rem, 2.1rem); line-height: 1.25; }
 .score { margin: 16px 0; padding: 16px; border-radius: var(--radius); background: #fff; color: #000; }
 .score span { display: block; font-weight: 600; }
 .score b { display: block; font-size: clamp(2.6rem, 12vw, 4.5rem); line-height: 1.1; font-variant-numeric: tabular-nums; }
-.score em { display: block; font-style: normal; font-weight: 700; font-size: 1.15rem; }
+.score em { display: block; font-style: normal; font-weight: 800; font-size: clamp(1.4rem, 5vw, 2rem); }
 .stars { display: flex; justify-content: center; gap: 4px; margin-top: 6px; }
-.stars .ico { width: 24px; height: 24px; }
-.stars .on { fill: currentColor; }
+.stars { gap: 6px; }
+.stars .ico { width: 34px; height: 34px; }
+.ico.on { fill: currentColor; }
 .results { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 8px; text-align: left; }
 .results div { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px 12px; padding: 11px 13px; border: 1px solid var(--line); border-radius: 10px; }
 .results dt { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: .9rem; }
@@ -175,4 +176,26 @@ h1 { font-size: clamp(1.15rem, 2.4vw + .6rem, 2.1rem); line-height: 1.25; }
   .arena.fs .num { font-size: 1rem; margin-top: 0; }
   .arena.fs .controls { gap: 6px; }
   .arena.fs .btn { min-height: 46px; padding: 3px 6px; }
+}
+
+/* ===== Thang xếp hạng 5 sao ===== */
+.guide .wide { grid-column: 1 / -1; }
+.ladderTitle { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 1.05rem; margin: 0 0 8px; }
+.ladder { list-style: none; display: grid; gap: 6px; margin: 0 0 16px; text-align: left; }
+.guide .ladder { margin: 10px 0 0; }
+.ladder li {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px;
+  padding: 10px 12px; color: var(--muted);
+  border: 1px solid var(--line); border-radius: 10px;
+}
+.ladder .lvStars { display: flex; gap: 2px; flex: none; }
+.ladder .lvStars .ico { width: 20px; height: 20px; }
+.ladder b { min-width: 6.2em; color: #fff; font-size: 1.05rem; }
+.ladder small { margin-left: auto; font-size: .88rem; font-variant-numeric: tabular-nums; }
+.ladder .lvTag { font-style: normal; font-size: .72rem; font-weight: 800; padding: 2px 9px; border-radius: 99px; background: #000; color: #fff; }
+.ladder li.on { background: #fff; color: #000; border-color: #fff; }
+.ladder li.on b { color: #000; }
+@media (max-width: 359px) {
+  .ladder li { padding: 8px 10px; }
+  .ladder .lvStars .ico { width: 17px; height: 17px; }
 }

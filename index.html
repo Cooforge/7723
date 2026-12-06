@@ -94,6 +94,7 @@
       <article><svg class="ico"><use href="#i-pixel"/></svg><h2>Pixel là gì ở đây?</h2><p>Trong bài test của PSTW (Pixel Screen Test Web), mỗi pixel là một ô màu được GPU vẽ lại ở mỗi khung hình. Khi đã phủ kín màn hình, các lớp mới vẽ chồng lên.</p></article>
       <article><svg class="ico"><use href="#i-bolt"/></svg><h2>Tự động điều chỉnh</h2><p>Bắt đầu từ 0. Máy còn dư sức thì tăng, máy bắt đầu tụt FPS thì giảm, giữ quanh 60 FPS (hoặc thấp hơn nếu màn hình bị giới hạn).</p></article>
       <article><svg class="ico"><use href="#i-trophy"/></svg><h2>Cách tính điểm</h2><p>Điểm = số triệu pixel vẽ được mỗi giây × 10 × độ ổn định. Tính từ giây thứ 10 đến giây 60.</p></article>
+      <article class="wide"><svg class="ico"><use href="#i-star"/></svg><h2>Thang xếp hạng 5 sao</h2><ol class="ladder" id="guideLadder"></ol></article>
     </section>
   </main>
 
@@ -104,6 +105,8 @@
       <h2 id="resTitle">Kết quả cuối cùng</h2>
       <p class="muted">1 bài kiểm tra × 60 giây</p>
       <div class="score"><span>Tổng điểm</span><b id="rScore">0</b><em id="rRank"></em><div class="stars" id="rStars"></div></div>
+      <h3 class="ladderTitle"><svg class="ico"><use href="#i-star"/></svg>Thang xếp hạng 5 sao</h3>
+      <ol class="ladder" id="rLadder"></ol>
       <dl class="results">
         <div><dt><svg class="ico"><use href="#i-timer"/></svg>Tổng thời gian</dt><dd id="rTime"></dd></div>
         <div><dt><svg class="ico"><use href="#i-gauge"/></svg>FPS trung bình</dt><dd id="rFpsAvg"></dd></div>
