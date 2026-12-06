@@ -2,66 +2,47 @@
 <html lang="vi">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Pixel Screen Test – Kiểm tra điểm ảnh màn hình</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pixel Screen Test – Kiểm tra thiết bị mạnh hay yếu</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div id="app">
+<main class="wrap">
   <header>
-    <h1><i class="fa-solid fa-microchip"></i> Pixel Screen Test</h1>
-    <p>Kiểm tra điểm ảnh màn hình – thiết bị của bạn mạnh hay yếu?</p>
+    <h1><i class="fa-solid fa-microchip"></i> Kiểm tra thiết bị mạnh hay yếu</h1>
+    <p><i class="fa-solid fa-display"></i> Pixel Screen Test – Kiểm tra điểm ảnh màn hình · 1 bài × 60 giây</p>
   </header>
 
-  <div id="stage">
-    <canvas id="cv"></canvas>
-    <div id="big"><b id="bigNum">0</b><small>pixel / khung hình</small></div>
-    <div id="badge"><i class="fa-solid fa-circle"></i> <span id="status">Sẵn sàng</span></div>
-  </div>
-
-  <section id="panel">
-    <div id="stats">
-      <div><i class="fa-solid fa-border-all"></i><small>Hiện tại</small><b id="sCur">0</b></div>
-      <div><i class="fa-solid fa-arrow-up-right-dots"></i><small>Tối đa</small><b id="sMax">0</b></div>
-      <div><i class="fa-solid fa-chart-line"></i><small>Trung bình</small><b id="sAvg">0</b></div>
-      <div><i class="fa-solid fa-gauge-high"></i><small>FPS</small><b id="sFps">0</b></div>
-      <div><i class="fa-solid fa-stopwatch"></i><small>ms / khung</small><b id="sMs">0</b></div>
-      <div><i class="fa-solid fa-clock"></i><small>Thời gian</small><b id="sTime">0 / 60 s</b></div>
+  <section id="stage" class="stage">
+    <div class="view">
+      <canvas id="cv"></canvas>
+      <div class="hud">
+        <div><small><i class="fa-solid fa-bolt"></i> Hiện tại</small><b id="hCur">0</b><small>FPS</small></div>
+        <div><small><i class="fa-solid fa-chart-line"></i> Trung bình</small><b id="hAvg">0</b><small>FPS</small></div>
+        <div><small><i class="fa-solid fa-arrow-up"></i> Tối đa</small><b id="hMax">0</b><small>FPS</small></div>
+        <div><small><i class="fa-solid fa-stopwatch"></i> Khung hình</small><b id="hMs">0.0</b><small>ms</small></div>
+        <div><small><i class="fa-solid fa-border-all"></i> Pixel</small><b id="hPx">0</b><small>ô</small></div>
+      </div>
+      <div class="msg" id="msg"><i class="fa-solid fa-hand-pointer"></i> Nhấn “Test Auto” để bắt đầu</div>
     </div>
-    <div id="bar"><i id="barFill"></i></div>
-    <div id="btns">
-      <button id="btnAuto" class="main"><i class="fa-solid fa-bolt"></i> Test Auto toàn màn hình</button>
-      <button id="btnStart"><i class="fa-solid fa-play"></i> Bắt đầu</button>
-      <button id="btnPause"><i class="fa-solid fa-pause"></i> Tạm dừng</button>
-      <button id="btnRedo"><i class="fa-solid fa-rotate-right"></i> Làm lại</button>
-      <button id="btnStop"><i class="fa-solid fa-circle-stop"></i> Dừng tất cả</button>
-      <button id="btnExit"><i class="fa-solid fa-compress"></i> Thoát toàn màn hình</button>
-      <button id="btnReset"><i class="fa-solid fa-arrows-rotate"></i> Reset</button>
+    <div class="prog"><i id="bar"></i></div>
+    <div class="meta"><span><i class="fa-regular fa-clock"></i> <span id="tTime">0.0 / 60 s</span></span><span id="tState">Sẵn sàng</span></div>
+    <div class="bar">
+      <button id="bStart"><i class="fa-solid fa-expand"></i> Test Auto toàn màn hình</button>
+      <button id="bPause" class="alt" disabled><i class="fa-solid fa-pause"></i> Tạm dừng</button>
+      <button id="bExit" class="alt" disabled><i class="fa-solid fa-compress"></i> Thoát toàn màn hình</button>
+      <button id="bReset" class="alt"><i class="fa-solid fa-rotate-right"></i> Reset</button>
     </div>
   </section>
 
-  <div id="result" hidden>
-    <div class="card">
-      <h2><i class="fa-solid fa-trophy"></i> Kết quả cuối cùng</h2>
-      <p class="sub">1 bài kiểm tra × 60 giây</p>
-      <ul>
-        <li><span><i class="fa-solid fa-clock"></i> Tổng thời gian</span><b id="rTime"></b></li>
-        <li><span><i class="fa-solid fa-gauge"></i> FPS trung bình</span><b id="rAvg"></b></li>
-        <li><span><i class="fa-solid fa-arrow-down"></i> FPS thấp nhất</span><b id="rMin"></b></li>
-        <li><span><i class="fa-solid fa-arrow-up"></i> FPS cao nhất</span><b id="rMax"></b></li>
-        <li><span><i class="fa-solid fa-stopwatch"></i> Khung hình TB (ms)</span><b id="rMs"></b></li>
-        <li><span><i class="fa-solid fa-wave-square"></i> Độ ổn định FPS</span><b id="rStab"></b></li>
-        <li class="total"><span><i class="fa-solid fa-star"></i> Tổng điểm</span><b id="rScore"></b></li>
-      </ul>
-      <p id="rLevel"></p>
-      <div class="row">
-        <button id="rRedo" class="main"><i class="fa-solid fa-rotate-right"></i> Làm lại</button>
-        <button id="rClose"><i class="fa-solid fa-xmark"></i> Đóng</button>
-      </div>
-    </div>
-  </div>
-</div>
+  <section id="res" class="res">
+    <h2><i class="fa-solid fa-trophy"></i> Kết quả cuối cùng</h2>
+    <p class="sub"><i class="fa-solid fa-list-check"></i> 1 bài kiểm tra × 60 giây</p>
+    <div class="score"><i class="fa-solid fa-star"></i><b id="score">0</b><span>/ 1000 điểm</span><em id="rate"></em></div>
+    <div id="grid" class="grid"></div>
+  </section>
+</main>
 <script src="script.js"></script>
 </body>
 </html>
