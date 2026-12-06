@@ -1,151 +1,623 @@
 'use strict';
-const $ = id => document.getElementById(id);
-const cv = $('cv'), ctx = cv.getContext('2d', { alpha: false });
-const off = document.createElement('canvas'), octx = off.getContext('2d');
-const stage = $('stage');
-const DUR = 60000, CMAX = 40; // 60 giây; ô pixel lớn nhất 40px
-// Bảng màu (ABGR): đen, trắng, đỏ, lục, lam, vàng, hồng, cyan, xám
-const PAL = new Uint32Array([0xFF000000,0xFFFFFFFF,0xFF0000FF,0xFF00FF00,0xFFFF0000,0xFF00FFFF,0xFFFF00FF,0xFFFFFF00,0xFFD0D0D0]);
-let W = 2, H = 2, buf, u32, st = 'idle', el = 0, last = 0, raf = 0, tm = 0, seed = 2463534242 | 0, S, D;
 
-const fresh = () => { S = { fr:0, tm:0, wf:0, wt:0, fps:[], cur:0, min:Infinity, max:0, px:0, mx:0 }; D = { c:0, a:0, x:0, m:0 }; };
-// 0→30s: tăng dần số pixel; 30→60s: giảm dần
-const prog = t => { t /= 1000; return t < 30 ? t / 30 : Math.max(0, (60 - t) / 30); };
-const fmt = n => n >= 1e6 ? (n / 1e6).toFixed(2) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'K' : String(n);
-const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
-const isFs = () => !!fsEl() || stage.classList.contains('fake');
+(() => {
+  // ===== Cấu hình =====
+  const DURATION = 60000;      // tổng thời gian đo (ms)
+  const WARMUP = 10000;        // thời gian tăng tải, không tính vào FPS và điểm
+  const PREPARE = 1200;        // chờ ổn định và đo tần số quét trước khi bắt đầu
+  const STEP = 300;            // chu kỳ điều chỉnh số pixel (ms)
+  const BUCKET = 500;          // chu kỳ lấy mẫu FPS (ms)
+  const CELL = 6;              // cạnh mỗi "pixel" (điểm ảnh vật lý), giống nhau trên mọi máy
+  const CHUNK = 1 << 20;       // số điểm tối đa trong một lệnh vẽ
+  const COLORS = ['#000000', '#ffffff', '#ff0000', '#00ff00', '#0000ff', '#ffff00', '#ff00ff', '#00ffff', '#c0c0c0'];
 
-function size() {
-  const d = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
-  W = cv.width = Math.max(2, Math.round(r.width * d));
-  H = cv.height = Math.max(2, Math.round(r.height * d));
-  off.width = W; off.height = H;
-  buf = new Uint8ClampedArray(W * H * 4); u32 = new Uint32Array(buf.buffer);
-  if (st !== 'run') draw(st === 'idle' ? .6 : prog(el));
-}
+  const $ = (id) => document.getElementById(id);
+  const arena = document.querySelector('.arena');
+  const stage = $('stage');
+  const intFmt = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 });
+  const decFmt = new Intl.NumberFormat('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
-function draw(p) {
-  const c = Math.pow(CMAX, 1 - p), cols = Math.ceil(W / c), rows = Math.ceil(H / c), n = cols * rows;
-  let s = seed;
-  for (let i = 0; i < n; i++) { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; u32[i] = PAL[(s >>> 0) % 9]; }
-  seed = s;
-  octx.putImageData(new ImageData(buf.subarray(0, n * 4), cols, rows), 0, 0);
-  ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(off, 0, 0, cols, rows, 0, 0, W, H);
-  return n;
-}
+  // ===== Bộ vẽ =====
+  let canvas = $('screen');
+  let renderer = createRenderer();
 
-function loop(now) {
-  if (st !== 'run') return;
-  raf = requestAnimationFrame(loop);
-  let dt = now - last; last = now;
-  if (dt <= 0) return;
-  dt = Math.min(dt, 250);
-  el = Math.min(DUR, el + dt);
-  S.px = draw(prog(el));
-  if (S.px > S.mx) S.mx = S.px;
-  S.fr++; S.tm += dt; S.wf++; S.wt += dt;
-  if (S.wt >= 250) { // lấy mẫu FPS mỗi 250ms
-    S.cur = S.wf * 1000 / S.wt; S.fps.push(S.cur);
-    if (S.cur < S.min) S.min = S.cur;
-    if (S.cur > S.max) S.max = S.cur;
-    S.wf = 0; S.wt = 0;
+  function createRenderer() {
+    const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: false, powerPreference: 'high-performance' });
+    if (gl) {
+      try {
+        return glRenderer(gl);
+      } catch (err) {
+        console.warn('WebGL2 không dùng được, chuyển sang Canvas 2D:', err);
+        const fresh = canvas.cloneNode();
+        canvas.replaceWith(fresh);
+        canvas = fresh;
+      }
+    }
+    return canvas2dRenderer(canvas.getContext('2d', { alpha: false }));
   }
-  if (el >= DUR) finish();
-}
 
-function hud() {
-  const T = { c: S.cur, a: S.fr ? S.fr * 1000 / S.tm : 0, x: S.max, m: S.fr ? S.tm / S.fr : 0 };
-  for (const k in T) D[k] += (T[k] - D[k]) * .35; // nhảy số mượt
-  $('hCur').textContent = Math.round(D.c);
-  $('hAvg').textContent = Math.round(D.a);
-  $('hMax').textContent = Math.round(D.x);
-  $('hMs').textContent = D.m.toFixed(1);
-  $('hPx').textContent = fmt(S.px);
-  $('bar').style.width = el / DUR * 100 + '%';
-  $('tTime').textContent = (el / 1000).toFixed(1) + ' / 60 s';
-}
+  function glRenderer(gl) {
+    const vec = (hex) => 'vec3(' + [1, 3, 5].map((i) => (parseInt(hex.slice(i, i + 2), 16) / 255).toFixed(4)).join(',') + ')';
+    const vs = `#version 300 es
+      precision highp float;
+      precision highp int;
+      uniform vec2 uRes;
+      uniform uint uCols, uTotal, uStep, uSeed;
+      uniform float uCell;
+      flat out vec3 vColor;
+      const vec3 PAL[${COLORS.length}] = vec3[${COLORS.length}](${COLORS.map(vec).join(',')});
+      uint hash(uint x) {
+        x ^= x >> 16; x *= 0x7feb352du;
+        x ^= x >> 15; x *= 0x846ca68bu;
+        return x ^ (x >> 16);
+      }
+      void main() {
+        uint id = uint(gl_VertexID);
+        uint c = ((id % uTotal) * uStep) % uTotal;
+        vec2 p = (vec2(float(c % uCols), float(c / uCols)) + 0.5) * uCell;
+        gl_Position = vec4(min(p, uRes - 0.5) / uRes * 2.0 - 1.0, 0.0, 1.0);
+        gl_PointSize = uCell;
+        vColor = PAL[hash(id ^ uSeed) % ${COLORS.length}u];
+      }`;
+    const fs = `#version 300 es
+      precision mediump float;
+      flat in vec3 vColor;
+      out vec4 color;
+      void main() { color = vec4(vColor, 1.0); }`;
 
-function ui() {
-  const run = st === 'run';
-  $('bStart').disabled = run;
-  $('bPause').disabled = !(run || st === 'pause');
-  $('bPause').innerHTML = st === 'pause' ? '<i class="fa-solid fa-play"></i> Tiếp tục' : '<i class="fa-solid fa-pause"></i> Tạm dừng';
-  $('bExit').disabled = !isFs();
-  $('msg').hidden = st !== 'idle';
-  $('tState').textContent = { idle:'Sẵn sàng', run:'Đang chạy…', pause:'Đã tạm dừng', done:'Hoàn tất' }[st];
-}
+    const program = gl.createProgram();
+    for (const [type, source] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+      const shader = gl.createShader(type);
+      gl.shaderSource(shader, source);
+      gl.compileShader(shader);
+      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader));
+      gl.attachShader(program, shader);
+    }
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
+    gl.useProgram(program);
 
-async function enterFs() {
-  try {
-    if (stage.requestFullscreen) await stage.requestFullscreen();
-    else if (stage.webkitRequestFullscreen) stage.webkitRequestFullscreen();
-    else stage.classList.add('fake');
-  } catch (e) { stage.classList.add('fake'); }
-}
-function leaveFs() {
-  stage.classList.remove('fake');
-  if (fsEl()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
-}
+    const u = {};
+    for (const name of ['uRes', 'uCols', 'uTotal', 'uStep', 'uSeed', 'uCell']) u[name] = gl.getUniformLocation(program, name);
+    let seed = 1;
 
-function pause(on) {
-  if (on && st === 'run') { st = 'pause'; cancelAnimationFrame(raf); clearInterval(tm); }
-  else if (!on && st === 'pause') { st = 'run'; last = performance.now(); raf = requestAnimationFrame(loop); tm = setInterval(hud, 100); }
-  ui();
-}
+    return {
+      name: 'WebGL2',
+      resize(grid) {
+        gl.viewport(0, 0, canvas.width, canvas.height);
+        gl.uniform2f(u.uRes, canvas.width, canvas.height);
+        gl.uniform1ui(u.uCols, grid.cols);
+        gl.uniform1ui(u.uTotal, grid.total);
+        gl.uniform1ui(u.uStep, grid.step);
+        gl.uniform1f(u.uCell, CELL);
+      },
+      draw(count) {
+        gl.clearColor(0, 0, 0, 1);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+        gl.uniform1ui(u.uSeed, seed);
+        for (let first = 0; first < count; first += CHUNK) {
+          gl.drawArrays(gl.POINTS, first, Math.min(CHUNK, count - first));
+        }
+        gl.flush();
+      }
+    };
+  }
 
-function reset(keepFs) {
-  cancelAnimationFrame(raf); clearInterval(tm);
-  st = 'idle'; el = 0; fresh();
-  if (!keepFs) leaveFs();
-  $('res').classList.remove('show');
-  hud(); draw(.6); ui();
-}
+  function canvas2dRenderer(ctx) {
+    let grid = { cols: 1, total: 1, step: 1 };
+    let seed = 2463534242;
+    return {
+      name: 'Canvas 2D',
+      resize(g) { grid = g; },
+      draw(count) {
+        ctx.fillStyle = '#000';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        const n = COLORS.length;
+        seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5;
+        const frameSeed = seed;
+        for (let k = 0; k < n; k++) {
+          ctx.fillStyle = COLORS[k];
+          for (let j = 0; j * n < count; j++) {
+            // Xoay màu ngẫu nhiên theo từng nhóm để không bị sọc
+            const rot = (Math.imul(j ^ frameSeed, 0x9e3779b1) >>> 24) % n;
+            const i = j * n + ((k + rot) % n);
+            if (i >= count) continue;
+            seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5;
+            // Phủ dần các ô theo thứ tự xáo trộn, sau đó vẽ chồng ngẫu nhiên
+            const cell = i < grid.total ? (i * grid.step) % grid.total : (seed >>> 0) % grid.total;
+            ctx.fillRect((cell % grid.cols) * CELL, Math.floor(cell / grid.cols) * CELL, CELL, CELL);
+          }
+        }
+      }
+    };
+  }
 
-async function start() {
-  reset(true);
-  if (!isFs()) await enterFs();
-  await new Promise(r => setTimeout(r, 150)); // chờ bố cục toàn màn hình ổn định
-  st = 'run'; last = performance.now();
-  raf = requestAnimationFrame(loop); tm = setInterval(hud, 100); ui();
-}
+  const gcd = (a, b) => (b ? gcd(b, a % b) : a);
 
-function finish() {
-  st = 'done'; cancelAnimationFrame(raf); clearInterval(tm);
-  for (let i = 0; i < 14; i++) hud();
-  leaveFs(); ui(); showResult();
-}
+  function resizeCanvas() {
+    const dpr = window.devicePixelRatio || 1;
+    const w = Math.max(1, Math.round(stage.clientWidth * dpr));
+    const h = Math.max(1, Math.round(stage.clientHeight * dpr));
+    if (canvas.width === w && canvas.height === h) return;
+    canvas.width = w;
+    canvas.height = h;
+    applyGrid();
+    renderer.draw(Math.round(S.drawn));
+  }
 
-function showResult() {
-  const f = S.fps, n = f.length || 1, avg = S.fr * 1000 / S.tm;
-  const mean = f.reduce((a, b) => a + b, 0) / n || 1;
-  const sd = Math.sqrt(f.reduce((a, b) => a + (b - mean) ** 2, 0) / n);
-  const stab = Math.max(0, Math.min(100, 100 - sd / mean * 100));
-  const mn = S.min === Infinity ? 0 : S.min;
-  const score = Math.min(1000, Math.round(avg * 8 + mn * 4 + stab * 3));
-  const rate = score >= 850 ? 'Rất mạnh' : score >= 650 ? 'Mạnh' : score >= 400 ? 'Trung bình' : 'Yếu';
-  const items = [
-    ['fa-clock', 'Tổng thời gian', (S.tm / 1000).toFixed(1) + ' giây'],
-    ['fa-gauge-high', 'FPS trung bình', avg.toFixed(1)],
-    ['fa-arrow-down', 'FPS thấp nhất', mn.toFixed(1)],
-    ['fa-arrow-up', 'FPS cao nhất', S.max.toFixed(1)],
-    ['fa-stopwatch', 'Khung hình trung bình', (S.tm / S.fr).toFixed(2) + ' ms'],
-    ['fa-wave-square', 'Độ ổn định FPS', stab.toFixed(1) + ' %'],
-    ['fa-border-all', 'Pixel tối đa', S.mx.toLocaleString('vi-VN')]
-  ];
-  $('grid').innerHTML = items.map(([ic, lb, v]) => `<div class="card"><i class="fa-solid ${ic}"></i><small>${lb}</small><b>${v}</b></div>`).join('');
-  $('score').textContent = score; $('rate').textContent = rate;
-  $('res').classList.add('show');
-  $('res').scrollIntoView({ behavior: 'smooth', block: 'start' });
-}
+  function applyGrid() {
+    const cols = Math.ceil(canvas.width / CELL);
+    const total = cols * Math.ceil(canvas.height / CELL);
+    // Bước nhảy nguyên tố cùng nhau với tổng số ô để phủ đều, không tràn số 32 bit
+    let step = Math.max(1, Math.min(7919, Math.floor(4294967295 / total)));
+    while (gcd(step, total) !== 1) step--;
+    renderer.resize({ cols, total, step });
+  }
 
-$('bStart').onclick = start;
-$('bPause').onclick = () => pause(st === 'run');
-$('bExit').onclick = () => { pause(true); leaveFs(); ui(); };
-$('bReset').onclick = () => reset(false);
-['fullscreenchange', 'webkitfullscreenchange'].forEach(e => document.addEventListener(e, () => { if (!fsEl() && st === 'run') pause(true); ui(); }));
-document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); });
+  // ===== Trạng thái =====
+  let S = freshState();
+  let rafId = 0;
+  let result = null;
+  let resultImage = null;
+  let wakeLock = null;
 
-fresh(); size();
-new ResizeObserver(size).observe(cv);
-reset(true);
+  function freshState() {
+    return {
+      mode: 'idle',          // idle | preparing | running | paused | done | error
+      last: null,
+      elapsed: 0,
+      prepTime: 0,
+      prepFrames: [],
+      targetMs: 1000 / 60,
+      goal: 0,               // số pixel bộ điều khiển muốn đạt
+      drawn: 0,              // số pixel thực sự vẽ (đổi mượt theo goal)
+      max: 0,
+      area: 0,               // tích phân pixel × thời gian để tính trung bình
+      ceiling: Infinity,     // mức pixel gần nhất làm máy tụt FPS
+      good: 0, bad: 0,
+      winTime: 0, winFrames: 0,
+      bucketTime: 0, bucketFrames: 0, buckets: [],
+      mTime: 0, mFrames: 0, mPixels: 0,
+      emaMs: 0, shownFps: 0, textClock: 0
+    };
+  }
+
+  // ===== Hiển thị =====
+  const cache = {};
+  function setText(id, value) {
+    if (cache[id] !== value) {
+      cache[id] = value;
+      $(id).textContent = value;
+    }
+  }
+
+  function renderHud() {
+    setText('vCur', intFmt.format(Math.round(S.drawn)));
+    setText('vMax', intFmt.format(S.max));
+    setText('vAvg', intFmt.format(S.elapsed ? Math.round(S.area / S.elapsed) : 0));
+    setText('vTime', Math.ceil(Math.max(0, DURATION - S.elapsed) / 1000) + 's');
+    $('bar').style.transform = `scaleX(${Math.min(1, S.elapsed / DURATION)})`;
+  }
+
+  function updateRateText(dt) {
+    // Làm mượt theo thời gian để số FPS và ms không giật
+    S.emaMs = S.emaMs ? S.emaMs + (dt - S.emaMs) * (1 - Math.exp(-dt / 500)) : dt;
+    S.textClock += dt;
+    if (S.textClock < 200) return;
+    S.textClock = 0;
+    const fps = 1000 / S.emaMs;
+    if (Math.abs(fps - S.shownFps) >= 0.7) S.shownFps = Math.round(fps);
+    setText('vFps', intFmt.format(S.shownFps));
+    setText('vMs', decFmt.format(S.emaMs));
+  }
+
+  function showOverlay(icon, title, text, { warn = false, showButton = false } = {}) {
+    $('overlay').hidden = false;
+    $('overlayIcon').firstElementChild.setAttribute('href', '#' + icon);
+    $('overlayTitle').textContent = title;
+    $('overlayText').textContent = text;
+    $('overlayWarn').style.display = warn ? '' : 'none';
+    $('btnShow').hidden = !showButton;
+  }
+
+  function updateButtons() {
+    const busy = S.mode === 'preparing' || S.mode === 'running' || S.mode === 'paused';
+    const full = arena.classList.contains('fs');
+    $('btnStart').disabled = S.mode === 'error' || (busy && full);
+    $('btnStart').querySelector('span').textContent = busy && !full ? 'Mở lại toàn màn hình' : 'Test Auto toàn màn hình';
+    $('btnPause').disabled = !busy;
+    $('btnExit').disabled = !full;
+    const paused = S.mode === 'paused';
+    $('pauseText').textContent = paused ? 'Tiếp tục' : 'Tạm dừng';
+    $('pauseIcon').setAttribute('href', paused ? '#i-play' : '#i-pause');
+  }
+
+  // ===== Điều khiển bài test =====
+  function start() {
+    cancelAnimationFrame(rafId);
+    closeModal();
+    result = null;
+    resultImage = null;
+    S = freshState();
+    S.mode = 'preparing';
+    resetReadouts();
+    renderer.draw(0);
+    showOverlay('i-timer', 'Đang chuẩn bị…', 'Giữ nguyên màn hình trong giây lát');
+    updateButtons();
+    keepAwake(true);
+    rafId = requestAnimationFrame(frame);
+  }
+
+  function reset() {
+    cancelAnimationFrame(rafId);
+    closeModal();
+    result = null;
+    resultImage = null;
+    const broken = S.mode === 'error';
+    S = freshState();
+    if (broken) S.mode = 'error';
+    resetReadouts();
+    renderer.draw(0);
+    if (broken) showOverlay('i-warn', 'Mất kết nối GPU', 'Hãy tải lại trang để kiểm tra tiếp');
+    else showOverlay('i-bolt', 'Sẵn sàng kiểm tra', 'Nhấn “Test Auto toàn màn hình” để bắt đầu (60 giây)', { warn: true });
+    updateButtons();
+    keepAwake(false);
+  }
+
+  function resetReadouts() {
+    renderHud();
+    setText('vFps', '0');
+    setText('vMs', decFmt.format(0));
+  }
+
+  function pause() {
+    if (S.mode !== 'running' && S.mode !== 'preparing') return;
+    S.resumeTo = S.mode;
+    S.mode = 'paused';
+    cancelAnimationFrame(rafId);
+    showOverlay('i-pause', 'Đã tạm dừng', 'Nhấn “Tiếp tục” để đo tiếp');
+    updateButtons();
+    keepAwake(false);
+  }
+
+  function resume() {
+    if (S.mode !== 'paused') return;
+    S.mode = S.resumeTo;
+    S.last = null;
+    S.winTime = S.winFrames = 0;
+    if (S.mode === 'running') $('overlay').hidden = true;
+    else showOverlay('i-timer', 'Đang chuẩn bị…', 'Giữ nguyên màn hình trong giây lát');
+    updateButtons();
+    keepAwake(true);
+    rafId = requestAnimationFrame(frame);
+  }
+
+  function frame(now) {
+    if (S.mode !== 'preparing' && S.mode !== 'running') return;
+    rafId = requestAnimationFrame(frame);
+    if (S.last === null) {
+      S.last = now;
+      renderer.draw(Math.round(S.drawn));
+      return;
+    }
+    const dt = now - S.last;
+    S.last = now;
+    if (dt <= 0) return;
+    updateRateText(dt);
+
+    if (S.mode === 'preparing') {
+      prepare(dt);
+      return;
+    }
+
+    measure(dt);
+    if (S.elapsed >= DURATION) {
+      finish();
+      return;
+    }
+    control(dt);
+    renderer.draw(Math.round(S.drawn));
+    renderHud();
+  }
+
+  function prepare(dt) {
+    S.prepTime += dt;
+    S.prepFrames.push(dt);
+    renderer.draw(0);
+    if (S.prepTime < PREPARE) return;
+    const sorted = S.prepFrames.slice().sort((a, b) => a - b);
+    const typical = sorted[Math.floor(sorted.length * 0.25)];
+    // Mục tiêu tối đa 60 FPS; thấp hơn nếu màn hình hoặc chế độ tiết kiệm pin giới hạn
+    S.targetMs = Math.min(1000 / 30, Math.max(1000 / 60, typical));
+    S.mode = 'running';
+    $('overlay').hidden = true;
+    updateButtons();
+  }
+
+  // Số liệu của khung hình vừa hiển thị (ứng với S.drawn đã vẽ ở khung trước)
+  function measure(dt) {
+    const from = S.elapsed;
+    S.elapsed += dt;
+    const count = Math.round(S.drawn);
+    S.area += count * dt;
+    S.max = Math.max(S.max, count);
+
+    if (from < WARMUP) return;
+    S.mTime += dt;
+    S.mFrames++;
+    S.mPixels += count;
+    S.bucketTime += dt;
+    S.bucketFrames++;
+    if (S.bucketTime >= BUCKET) {
+      S.buckets.push(S.bucketFrames * 1000 / S.bucketTime);
+      S.bucketTime = S.bucketFrames = 0;
+    }
+  }
+
+  // Tự động tăng / giảm số pixel theo sức máy
+  function control(dt) {
+    if (dt > 150) {                 // khựng mạnh: hạ tải ngay
+      S.goal *= 0.7;
+      S.winTime = S.winFrames = 0;
+    } else {
+      S.winTime += dt;
+      S.winFrames++;
+    }
+
+    if (S.winTime >= STEP) {
+      const avg = S.winTime / S.winFrames;
+      S.winTime = S.winFrames = 0;
+      if (avg < S.targetMs * 0.9) S.targetMs = Math.max(1000 / 60, avg);
+      adjust(avg);
+    }
+
+    S.drawn += (S.goal - S.drawn) * (1 - Math.exp(-Math.min(dt, 100) / 140));
+  }
+
+  function adjust(avg) {
+    if (avg > S.targetMs * 1.18) {
+      S.good = 0;
+      // Chỉ giảm khi chậm 2 chu kỳ liền (bỏ qua khựng nhất thời), trừ khi quá chậm
+      if (++S.bad < 2 && avg <= S.targetMs * 2.5) return;
+      S.bad = 0;
+      const drop = Math.min(0.25, Math.max(0.08, (avg / S.targetMs - 1) * 0.15));
+      S.ceiling = S.drawn;
+      S.goal = Math.min(S.goal, S.drawn * (1 - drop));
+      return;
+    }
+    S.bad = 0;
+    if (avg > S.targetMs * 1.07) return;   // vùng cân bằng: giữ nguyên
+
+    S.good++;
+    if (S.goal > S.ceiling * 1.1) S.ceiling = Infinity;
+    const near = S.ceiling * 0.92;
+    if (S.ceiling === Infinity) {
+      S.goal = S.goal * 1.2 + (S.goal < 50000 ? 3000 : 0);   // còn dư sức: tăng nhanh
+    } else if (S.goal < near) {
+      S.goal = Math.min(near, S.goal * 1.12 + 100);
+    } else {
+      // Gần giới hạn: nhích từ từ, nếu ổn định lâu thì tăng tốc dần
+      S.goal = S.goal * (1 + Math.min(0.2, 0.004 * 1.15 ** Math.max(0, S.good - 12))) + 20;
+    }
+  }
+
+  // ===== Kết quả =====
+  function finish() {
+    cancelAnimationFrame(rafId);
+    S.mode = 'done';
+    if (S.bucketTime >= BUCKET / 2) S.buckets.push(S.bucketFrames * 1000 / S.bucketTime);
+    renderHud();
+
+    const fpsAvg = S.mFrames * 1000 / S.mTime;
+    const samples = S.buckets.length ? S.buckets : [fpsAvg];
+    const mean = samples.reduce((a, b) => a + b, 0) / samples.length;
+    const sd = Math.sqrt(samples.reduce((a, b) => a + (b - mean) ** 2, 0) / samples.length);
+    const stability = Math.max(0, Math.min(100, 100 * (1 - sd / mean)));
+    const perSecond = S.mPixels * 1000 / S.mTime;
+    const score = Math.round(perSecond / 1e6 * 10 * stability / 100);
+
+    const ranks = [[3000, 'Rất mạnh', 5], [1200, 'Mạnh', 4], [400, 'Khá', 3], [100, 'Trung bình', 2], [0, 'Yếu', 1]];
+    const [, rank, stars] = ranks.find(([min]) => score >= min);
+
+    result = {
+      score, rank, stars,
+      note: `Chế độ vẽ: ${renderer.name} • FPS và điểm tính từ giây 10 đến giây 60`,
+      rows: [
+        ['rTime', 'Tổng thời gian', decFmt.format(S.elapsed / 1000) + ' giây'],
+        ['rFpsAvg', 'FPS trung bình', decFmt.format(fpsAvg)],
+        ['rFpsMin', 'FPS thấp nhất', decFmt.format(Math.min(...samples))],
+        ['rFpsMax', 'FPS cao nhất', decFmt.format(Math.max(...samples))],
+        ['rMs', 'Thời gian khung hình TB', decFmt.format(S.mTime / S.mFrames) + ' ms'],
+        ['rStable', 'Độ ổn định FPS', decFmt.format(stability) + ' %'],
+        ['rPxMax', 'Tối đa Pixel', intFmt.format(S.max)],
+        ['rPxAvg', 'Trung bình Pixel', intFmt.format(Math.round(S.area / S.elapsed))]
+      ]
+    };
+
+    $('rScore').textContent = intFmt.format(score);
+    $('rRank').textContent = 'Thiết bị: ' + rank;
+    $('rStars').innerHTML = Array.from({ length: 5 }, (_, i) =>
+      `<svg class="ico${i < stars ? ' on' : ''}"><use href="#i-star"/></svg>`).join('');
+    for (const [id, , value] of result.rows) $(id).textContent = value;
+    $('rNote').textContent = result.note;
+    buildImage(result);
+
+    showOverlay('i-trophy', 'Hoàn thành!', `Tổng điểm: ${intFmt.format(score)} – ${rank}`, { showButton: true });
+    exitFullscreen();
+    updateButtons();
+    keepAwake(false);
+    openModal();
+  }
+
+  function openModal() {
+    if (!result) return;
+    $('toast').textContent = '';
+    $('modal').hidden = false;
+    document.body.classList.add('noscroll');
+    $('btnClose').focus({ preventScroll: true });
+    $('modal').scrollTop = 0;
+  }
+
+  function closeModal() {
+    $('modal').hidden = true;
+    if (!arena.classList.contains('fs')) document.body.classList.remove('noscroll');
+  }
+
+  function buildImage(data) {
+    const c = document.createElement('canvas');
+    c.width = 1080;
+    c.height = 1350;
+    const x = c.getContext('2d');
+    const font = (weight, size) => `${weight} ${size}px system-ui, Arial, sans-serif`;
+    x.fillStyle = '#000';
+    x.fillRect(0, 0, c.width, c.height);
+    x.strokeStyle = '#fff';
+    x.lineWidth = 6;
+    x.strokeRect(30, 30, 1020, 1290);
+    x.textAlign = 'center';
+    x.fillStyle = '#fff';
+    x.font = font(700, 44);
+    x.fillText('Kiểm tra thiết bị của bạn mạnh hay yếu', 540, 120, 960);
+    x.font = font(400, 34);
+    x.fillText('Pixel Screen Test × 60 giây', 540, 180);
+    x.fillRect(90, 230, 900, 300);
+    x.fillStyle = '#000';
+    x.font = font(600, 36);
+    x.fillText('Tổng điểm', 540, 295);
+    x.font = font(800, 140);
+    x.fillText(intFmt.format(data.score), 540, 430, 860);
+    x.font = font(700, 40);
+    x.fillText(`${data.rank}  ${'★'.repeat(data.stars)}${'☆'.repeat(5 - data.stars)}`, 540, 500);
+    x.fillStyle = '#fff';
+    data.rows.forEach(([, label, value], i) => {
+      const y = 625 + i * 78;
+      x.textAlign = 'left';
+      x.font = font(400, 34);
+      x.fillText(label, 100, y);
+      x.textAlign = 'right';
+      x.font = font(700, 36);
+      x.fillText(value, 980, y);
+      x.fillRect(90, y + 26, 900, 1);
+    });
+    x.textAlign = 'center';
+    x.font = font(400, 26);
+    x.fillText(data.note, 540, 1278, 960);
+    c.toBlob((blob) => { resultImage = blob; }, 'image/png');
+  }
+
+  function download() {
+    if (!resultImage) return;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(resultImage);
+    a.download = 'ket-qua-pixel-test.png';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    $('toast').textContent = 'Đã tạo ảnh kết quả.';
+  }
+
+  async function share() {
+    if (!result) return;
+    const text = `Pixel Screen Test: ${intFmt.format(result.score)} điểm (${result.rank})\n` +
+      result.rows.map(([, label, value]) => `${label}: ${value}`).join('\n');
+    try {
+      if (navigator.share) {
+        const file = resultImage && new File([resultImage], 'ket-qua-pixel-test.png', { type: 'image/png' });
+        if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file], text });
+        } else {
+          await navigator.share({ text });
+        }
+      } else {
+        await navigator.clipboard.writeText(text);
+        $('toast').textContent = 'Đã sao chép kết quả.';
+      }
+    } catch (err) {
+      if (err.name !== 'AbortError') $('toast').textContent = 'Không chia sẻ được, hãy dùng nút “Tải ảnh”.';
+    }
+  }
+
+  // ===== Toàn màn hình =====
+  const fullscreenElement = () => document.fullscreenElement || document.webkitFullscreenElement;
+
+  function setFullClass(on) {
+    arena.classList.toggle('fs', on);
+    document.body.classList.toggle('noscroll', on || !$('modal').hidden);
+    updateButtons();
+  }
+
+  function enterFullscreen() {
+    setFullClass(true);   // phủ kín trang ngay, kể cả khi trình duyệt không có API (iPhone)
+    const request = arena.requestFullscreen || arena.webkitRequestFullscreen;
+    if (!request || fullscreenElement()) return;
+    try {
+      const p = request.call(arena);
+      if (p && p.catch) p.catch(() => {});
+    } catch (err) { /* giữ chế độ phủ kín trang */ }
+  }
+
+  function exitFullscreen() {
+    if (fullscreenElement()) {
+      const exit = document.exitFullscreen || document.webkitExitFullscreen;
+      const p = exit.call(document);
+      if (p && p.catch) p.catch(() => {});
+    }
+    setFullClass(false);
+  }
+
+  const onFullscreenChange = () => setFullClass(fullscreenElement() === arena);
+  document.addEventListener('fullscreenchange', onFullscreenChange);
+  document.addEventListener('webkitfullscreenchange', onFullscreenChange);
+
+  // ===== Giữ màn hình sáng =====
+  async function keepAwake(on) {
+    try {
+      if (on && !wakeLock && navigator.wakeLock) {
+        wakeLock = await navigator.wakeLock.request('screen');
+        wakeLock.addEventListener('release', () => { wakeLock = null; });
+        if (S.mode !== 'running' && S.mode !== 'preparing') await wakeLock.release();
+      } else if (!on && wakeLock) {
+        await wakeLock.release();
+      }
+    } catch (err) { /* không bắt buộc */ }
+  }
+
+  // ===== Sự kiện =====
+  $('btnStart').addEventListener('click', () => {
+    const busy = S.mode === 'preparing' || S.mode === 'running' || S.mode === 'paused';
+    enterFullscreen();
+    if (!busy) start();
+  });
+  $('btnPause').addEventListener('click', () => (S.mode === 'paused' ? resume() : pause()));
+  $('btnReset').addEventListener('click', reset);
+  $('btnExit').addEventListener('click', exitFullscreen);
+  $('btnShow').addEventListener('click', openModal);
+  $('btnClose').addEventListener('click', closeModal);
+  $('btnAgain').addEventListener('click', () => { enterFullscreen(); start(); });
+  $('btnDownload').addEventListener('click', download);
+  $('btnShare').addEventListener('click', share);
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (!$('modal').hidden) closeModal();
+    else if (arena.classList.contains('fs') && !fullscreenElement()) exitFullscreen();
+  });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+
+  document.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    cancelAnimationFrame(rafId);
+    S.mode = 'error';
+    showOverlay('i-warn', 'Mất kết nối GPU', 'Hãy tải lại trang để kiểm tra tiếp');
+    updateButtons();
+  }, true);
+
+  if (window.ResizeObserver) new ResizeObserver(resizeCanvas).observe(stage);
+  window.addEventListener('resize', resizeCanvas);
+
+  canvas.width = canvas.height = 0;
+  resizeCanvas();
+  reset();
+})();

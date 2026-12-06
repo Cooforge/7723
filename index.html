@@ -1,48 +1,115 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Pixel Screen Test – Kiểm tra thiết bị mạnh hay yếu</title>
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-<link rel="stylesheet" href="style.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <meta name="color-scheme" content="dark">
+  <title>Kiểm tra thiết bị của bạn mạnh hay yếu</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='black'/%3E%3Cpath d='M5 5h6v6H5zM13 13h6v6h-6z' fill='white'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<main class="wrap">
-  <header>
-    <h1><i class="fa-solid fa-microchip"></i> Kiểm tra thiết bị mạnh hay yếu</h1>
-    <p><i class="fa-solid fa-display"></i> Pixel Screen Test – Kiểm tra điểm ảnh màn hình · 1 bài × 60 giây</p>
+  <svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+    <symbol id="i-device" viewBox="0 0 24 24"><rect x="2" y="3" width="15" height="12" rx="2"/><path d="M6 20h7M9.5 15v5"/><rect x="15" y="9" width="7" height="12" rx="2"/></symbol>
+    <symbol id="i-pixel" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></symbol>
+    <symbol id="i-expand" viewBox="0 0 24 24"><path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/><path d="M10 8.5l5 3.5-5 3.5z"/></symbol>
+    <symbol id="i-shrink" viewBox="0 0 24 24"><path d="M3 8h5V3M21 8h-5V3M3 16h5v5M21 16h-5v5"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></symbol>
+    <symbol id="i-peak" viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></symbol>
+    <symbol id="i-avg" viewBox="0 0 24 24"><path d="M5 21V11M12 21V4M19 21v-7"/></symbol>
+    <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4 18a9 9 0 1 1 16 0"/><path d="M12 14l4-5"/><circle cx="12" cy="14" r="1.5"/></symbol>
+    <symbol id="i-ms" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></symbol>
+    <symbol id="i-timer" viewBox="0 0 24 24"><circle cx="12" cy="14" r="8"/><path d="M9 2h6M12 14V10"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 20V4M6 10l6-6 6 6"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v16M6 14l6 6 6-6"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6z"/><path d="M8.500 12l2.500 2.500 4.500-5"/></symbol>
+    <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M8 4h8v6a4 4 0 0 1-8 0zM8 6H4c0 4 2 5 4 5M16 6h4c0 4-2 5-4 5M12 14v4M8 21h8M9 18h6"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M4 20h16"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.600 10.500l6.800-4M8.600 13.500l6.800 4"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></symbol>
+    <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 3l10 18H2zM12 10v5M12 18v.100"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3l2.800 5.700 6.200.900-4.500 4.400 1 6.200-5.500-2.900-5.500 2.900 1-6.200L3 9.600l6.200-.900z"/></symbol>
+  </svg>
+
+  <header class="top">
+    <span class="logo"><svg class="ico"><use href="#i-device"/></svg></span>
+    <div>
+      <h1>Kiểm tra thiết bị của bạn mạnh hay yếu</h1>
+      <p><svg class="ico"><use href="#i-pixel"/></svg> Pixel Screen Test – Kiểm tra điểm ảnh màn hình</p>
+    </div>
   </header>
 
-  <section id="stage" class="stage">
-    <div class="view">
-      <canvas id="cv"></canvas>
+  <main>
+    <section class="arena" aria-label="Bài kiểm tra điểm ảnh">
       <div class="hud">
-        <div><small><i class="fa-solid fa-bolt"></i> Hiện tại</small><b id="hCur">0</b><small>FPS</small></div>
-        <div><small><i class="fa-solid fa-chart-line"></i> Trung bình</small><b id="hAvg">0</b><small>FPS</small></div>
-        <div><small><i class="fa-solid fa-arrow-up"></i> Tối đa</small><b id="hMax">0</b><small>FPS</small></div>
-        <div><small><i class="fa-solid fa-stopwatch"></i> Khung hình</small><b id="hMs">0.0</b><small>ms</small></div>
-        <div><small><i class="fa-solid fa-border-all"></i> Pixel</small><b id="hPx">0</b><small>ô</small></div>
+        <div class="stat"><span class="label"><svg class="ico"><use href="#i-pixel"/></svg>Hiện tại Pixel</span><span class="num"><b id="vCur">0</b></span></div>
+        <div class="stat"><span class="label"><svg class="ico"><use href="#i-peak"/></svg>Tối đa Pixel</span><span class="num"><b id="vMax">0</b></span></div>
+        <div class="stat"><span class="label"><svg class="ico"><use href="#i-avg"/></svg>Trung bình Pixel</span><span class="num"><b id="vAvg">0</b></span></div>
+        <div class="stat"><span class="label"><svg class="ico"><use href="#i-gauge"/></svg>FPS</span><span class="num"><b id="vFps">0</b></span></div>
+        <div class="stat"><span class="label"><svg class="ico"><use href="#i-ms"/></svg>ms / khung</span><span class="num"><b id="vMs">0,0</b></span></div>
+        <div class="stat"><span class="label"><svg class="ico"><use href="#i-timer"/></svg>Còn lại</span><span class="num"><b id="vTime">60s</b></span></div>
       </div>
-      <div class="msg" id="msg"><i class="fa-solid fa-hand-pointer"></i> Nhấn “Test Auto” để bắt đầu</div>
-    </div>
-    <div class="prog"><i id="bar"></i></div>
-    <div class="meta"><span><i class="fa-regular fa-clock"></i> <span id="tTime">0.0 / 60 s</span></span><span id="tState">Sẵn sàng</span></div>
-    <div class="bar">
-      <button id="bStart"><i class="fa-solid fa-expand"></i> Test Auto toàn màn hình</button>
-      <button id="bPause" class="alt" disabled><i class="fa-solid fa-pause"></i> Tạm dừng</button>
-      <button id="bExit" class="alt" disabled><i class="fa-solid fa-compress"></i> Thoát toàn màn hình</button>
-      <button id="bReset" class="alt"><i class="fa-solid fa-rotate-right"></i> Reset</button>
-    </div>
-  </section>
 
-  <section id="res" class="res">
-    <h2><i class="fa-solid fa-trophy"></i> Kết quả cuối cùng</h2>
-    <p class="sub"><i class="fa-solid fa-list-check"></i> 1 bài kiểm tra × 60 giây</p>
-    <div class="score"><i class="fa-solid fa-star"></i><b id="score">0</b><span>/ 1000 điểm</span><em id="rate"></em></div>
-    <div id="grid" class="grid"></div>
-  </section>
-</main>
-<script src="script.js"></script>
+      <div class="progress" role="progressbar" aria-label="Tiến độ"><i id="bar"></i></div>
+
+      <div class="stage" id="stage">
+        <canvas id="screen"></canvas>
+        <div class="overlay" id="overlay">
+          <svg class="ico big" id="overlayIcon"><use href="#i-bolt"/></svg>
+          <strong id="overlayTitle">Sẵn sàng kiểm tra</strong>
+          <span id="overlayText">Nhấn “Test Auto toàn màn hình” để bắt đầu (60 giây)</span>
+          <small id="overlayWarn"><svg class="ico"><use href="#i-warn"/></svg> Màn hình sẽ nhấp nháy nhiều màu liên tục</small>
+          <button type="button" class="btn" id="btnShow" hidden><svg class="ico"><use href="#i-trophy"/></svg><span>Xem kết quả</span></button>
+        </div>
+      </div>
+
+      <div class="controls">
+        <button type="button" class="btn primary" id="btnStart"><svg class="ico"><use href="#i-expand"/></svg><span>Test Auto toàn màn hình</span></button>
+        <button type="button" class="btn" id="btnPause" disabled><svg class="ico"><use href="#i-pause" id="pauseIcon"/></svg><span id="pauseText">Tạm dừng</span></button>
+        <button type="button" class="btn" id="btnReset"><svg class="ico"><use href="#i-reset"/></svg><span>Reset</span></button>
+        <button type="button" class="btn" id="btnExit" disabled><svg class="ico"><use href="#i-shrink"/></svg><span>Thoát toàn màn hình</span></button>
+      </div>
+    </section>
+
+    <section class="guide">
+      <article><svg class="ico"><use href="#i-pixel"/></svg><h2>Pixel là gì ở đây?</h2><p>Mỗi pixel là một ô màu được GPU vẽ lại ở mỗi khung hình. Khi đã phủ kín màn hình, các lớp mới vẽ chồng lên.</p></article>
+      <article><svg class="ico"><use href="#i-bolt"/></svg><h2>Tự động điều chỉnh</h2><p>Bắt đầu từ 0. Máy còn dư sức thì tăng, máy bắt đầu tụt FPS thì giảm, giữ quanh 60 FPS (hoặc thấp hơn nếu màn hình bị giới hạn).</p></article>
+      <article><svg class="ico"><use href="#i-trophy"/></svg><h2>Cách tính điểm</h2><p>Điểm = số triệu pixel vẽ được mỗi giây × 10 × độ ổn định. Tính từ giây thứ 10 đến giây 60.</p></article>
+    </section>
+  </main>
+
+  <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="resTitle" hidden>
+    <div class="sheet">
+      <button type="button" class="close" id="btnClose" aria-label="Đóng"><svg class="ico"><use href="#i-close"/></svg></button>
+      <svg class="ico big"><use href="#i-trophy"/></svg>
+      <h2 id="resTitle">Kết quả cuối cùng</h2>
+      <p class="muted">1 bài kiểm tra × 60 giây</p>
+      <div class="score"><span>Tổng điểm</span><b id="rScore">0</b><em id="rRank"></em><div class="stars" id="rStars"></div></div>
+      <dl class="results">
+        <div><dt><svg class="ico"><use href="#i-timer"/></svg>Tổng thời gian</dt><dd id="rTime"></dd></div>
+        <div><dt><svg class="ico"><use href="#i-gauge"/></svg>FPS trung bình</dt><dd id="rFpsAvg"></dd></div>
+        <div><dt><svg class="ico"><use href="#i-down"/></svg>FPS thấp nhất</dt><dd id="rFpsMin"></dd></div>
+        <div><dt><svg class="ico"><use href="#i-up"/></svg>FPS cao nhất</dt><dd id="rFpsMax"></dd></div>
+        <div><dt><svg class="ico"><use href="#i-ms"/></svg>Thời gian khung hình TB</dt><dd id="rMs"></dd></div>
+        <div><dt><svg class="ico"><use href="#i-shield"/></svg>Độ ổn định FPS</dt><dd id="rStable"></dd></div>
+        <div><dt><svg class="ico"><use href="#i-peak"/></svg>Tối đa Pixel</dt><dd id="rPxMax"></dd></div>
+        <div><dt><svg class="ico"><use href="#i-avg"/></svg>Trung bình Pixel</dt><dd id="rPxAvg"></dd></div>
+      </dl>
+      <p class="muted" id="rNote"></p>
+      <div class="actions">
+        <button type="button" class="btn primary" id="btnAgain"><svg class="ico"><use href="#i-reset"/></svg><span>Test lại</span></button>
+        <button type="button" class="btn" id="btnDownload"><svg class="ico"><use href="#i-download"/></svg><span>Tải ảnh</span></button>
+        <button type="button" class="btn" id="btnShare"><svg class="ico"><use href="#i-share"/></svg><span>Chia sẻ</span></button>
+      </div>
+      <p class="muted" id="toast" role="status"></p>
+    </div>
+  </div>
+
+  <noscript><p class="noscript">Hãy bật JavaScript để chạy bài kiểm tra.</p></noscript>
+  <script src="script.js" defer></script>
 </body>
 </html>
